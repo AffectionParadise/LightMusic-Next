@@ -253,6 +253,16 @@ export function observeEmbeddedDraws() {
   const stalls = []
   const changes = []
   const gaps = []
+  // 传送门整曲前半段可能已出现十余次百毫秒抖动。保留最长的十二段并维持发生顺序，
+  // 否则后半段数秒的呈现停顿只有最大值，无法按时间与同一批 PCM 核对。
+  function recordStall(rows, entry) {
+    if (rows.length === 12) {
+      const shortest = rows.reduce((a, b) => a.gap <= b.gap ? a : b)
+      if (entry.gap <= shortest.gap) return
+      rows.splice(rows.indexOf(shortest), 1)
+    }
+    rows.push(entry)
+  }
   const reset = () => {
     start = performance.now()
     last = tick = first = lastPacket = undefined
@@ -290,8 +300,8 @@ export function observeEmbeddedDraws() {
     if (data.type === 'tick') {
       const now = performance.now()
       if (lastTick !== undefined) maxTickGap = Math.max(maxTickGap, now - lastTick)
-      if (now - lastTick > 100 && tickStalls.length < 12)
-        tickStalls.push({ at: Math.round(performance.timeOrigin + lastTick), gap: Math.round(now - lastTick) })
+      if (now - lastTick > 100)
+        recordStall(tickStalls, { at: Math.round(performance.timeOrigin + lastTick), gap: Math.round(now - lastTick) })
       lastTick = now
       ticks++
       time = data.payload.time
@@ -316,13 +326,9 @@ export function observeEmbeddedDraws() {
           age, sent: signal?.sent, issuedAt: signal?.issuedAt, playing, hidden: document.hidden
         })
       }
-      // 数秒停顿时，前十二个间隔可能都来自有效的低频补绘。另保留跨过频谱有效期的最长空档。
-      if (now - lastPacket >= 350) {
-        packetStalls.push({ at: Math.round(performance.timeOrigin + lastPacket), gap: Math.round(now - lastPacket),
+      if (now - lastPacket >= 350)
+        recordStall(packetStalls, { at: Math.round(performance.timeOrigin + lastPacket), gap: Math.round(now - lastPacket),
           age, signals, hidden: document.hidden })
-        packetStalls.sort((a, b) => b.gap - a.gap)
-        if (packetStalls.length > 12) packetStalls.pop()
-      }
       if (lastPacket !== undefined) maxPacketGap = Math.max(maxPacketGap, now - lastPacket)
       lastPacket = now
       packets++
@@ -396,7 +402,7 @@ export function observeEmbeddedDraws() {
         // 两侧可能先后就绪。以新歌收到自己的时钟及非零频谱之后真正绘制的帧为准，不能沿用旧歌位置。
         if (song && playing && audible && gaps.length && Number.isFinite(songTick) && songTick >= 0 && songTick < 2)
           resumedPosition ??= songTick
-        if (now - last > 100 && stalls.length < 12) stalls.push({
+        if (now - last > 100) recordStall(stalls, {
           at: Math.round(performance.timeOrigin + last), gap: Math.round(now - last),
           timeline: Math.round(current - tick), time: Math.round(time * 1000)
         })

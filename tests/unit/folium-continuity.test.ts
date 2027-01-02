@@ -244,6 +244,31 @@ it('补绘包排队超过有效期时单独统计抵达间隔和包龄，重新�
   expect(trace.finish()).toMatchObject({ signals: 0, expired: 0, peakAge: 0, packetStalls: [] })
 })
 
+it('整曲超过十二次长帧后，后半段更长的时钟、绘制和频谱空档仍可与 PCM 对齐', () => {
+  class Context { drawArrays() {} }
+  const parent = {}, gl = new Context()
+  let now = 0, receive!: (event: object) => void
+  const page = { parent, addEventListener(name: string, fn: (event: object) => void, capture: boolean) {
+    if (name === 'message' && capture) receive = fn
+  } }
+  runInNewContext('(' + observeEmbeddedDraws.toString() + ')()', {
+    location: { href: 'about:srcdoc' }, window: page, WebGL2RenderingContext: Context,
+    document: { hidden: false, timeline: { get currentTime() { return now } } },
+    performance: { now: () => now, timeOrigin: 500 }, innerWidth: 800, innerHeight: 450
+  })
+  for (const step of [0, ...Array(12).fill(400), 2552, 350, 500]) {
+    now += step
+    for (const type of ['tick', 'live'])
+      receive({ source: parent, data: { __c100: 1, type, payload: { time: now / 1000 } } })
+    gl.drawArrays()
+  }
+  const draw = Reflect.get(page, 'starTrace').finish()
+  for (const key of ['stalls', 'tickStalls', 'packetStalls']) {
+    expect(draw[key]).toHaveLength(12)
+    expect(draw[key].slice(-2)).toMatchObject([{ at: 5300, gap: 2552 }, { at: 8202, gap: 500 }])
+  }
+})
+
 it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘制，舞台先注册为 %s', async stageFirst => {
   class Context { drawArrays() {} }
   const gl = new Context()

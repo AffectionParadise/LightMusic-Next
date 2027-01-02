@@ -1,12 +1,13 @@
 // 合成输入验证挂载与取消。两首本地歌曲默认测第一首原速整曲和切歌，--actions-only 只复测交互。
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { copyFileSync, mkdtempDisposableSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseFile } from 'music-metadata'
 import { _electron as electron } from 'playwright'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
+import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
@@ -28,7 +29,7 @@ const actionsOnly = args.includes('--actions-only')
 if (actionsOnly) assert.ok(full, '单独复测交互仍需两首本地歌曲')
 if (exclusive) assert.ok(full && process.platform === 'win32', '独占验收需要 Windows 和两首本地歌曲')
 assert.ok(full || files.length === 0 && !load)
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-'))
+await using profile = await temporaryProfile('lm-folium-')
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
 const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
@@ -76,7 +77,9 @@ using output = {
   args: ['--mute-audio', '--disable-audio-output'],
   [Symbol.dispose]: exclusive ? await reserveAudioOutput() : () => {}
 }
-const app = await electron.launch({ args: [resolve('.'), ...output.args], env })
+const app = await launchDebugApplication(() => electron.launch({ args: [resolve('.'), ...output.args], env }))
+// 渲染端断连时应用可能仍占着声卡。先经主进程正常退出并确认子进程释放，再交还独占锁、清理临时资料。
+await using appSession = ownApplication(app)
 const workers = []
 let readTrace, arrivals
 async function flushTrace() {
@@ -88,7 +91,7 @@ async function flushTrace() {
   console.log('compositor', JSON.stringify({ ...summary, pcm: pcm?.rows[0] }))
 }
 try {
-  const w = await app.firstWindow()
+  const w = await appSession.firstWindow()
   w.setDefaultTimeout(12000)
   const errors = []
   w.on('pageerror', error => errors.push(error.message))
@@ -103,6 +106,7 @@ try {
   }
   await w.reload()
   await w.locator('main').waitFor()
+  await appSession.rememberDocument('main')
   if (exclusive) {
     // 只统计原生输出实际收到的块，不替换或存储音频。另查端点协商结果，避免把浏览器回退计作通过。
     await app.evaluate(({ ipcMain }) => {
@@ -543,9 +547,13 @@ try {
   }
   assert.ok(draws[1].fps < 33, '预览画布超出 30 帧预算 ' + draws[1].fps)
   console.log('PASS Folium compatibility, independent preview, resize, playback, seek, pause, switch, teardown')
+} catch (error) {
+  // 只观察同一文档是否存活。整曲和独占验收都不能重连后接上次的计数。
+  if (await appSession.disconnected(error).catch(() => false))
+    console.error('测试连接中断，原舞台仍在运行，本轮不计为通过')
+  throw error
 } finally {
   await stopLoad(workers)
   // 后续交互失败仍要收回整曲的追踪，避免用读流异常覆盖原来的失败位置。
   await flushTrace().catch(error => console.error('读取合成追踪失败', error.message))
-  await app.close()
 }
