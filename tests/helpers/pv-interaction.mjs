@@ -124,15 +124,50 @@ export async function checkEditing({ frame, w, app, en, shot, pick, waitFile, st
   await shot('editing-compact')
 }
 
+async function checkShotCards({ frame, w, el }) {
+  const chip = group => frame.locator('#cutInfo button[data-g=' + group + ']')
+  const grid = el('cutPickGrid')
+  // 只数本次打开至选中期间真正挂载的按钮。最终数量正常也可能在同一事件内先建再删。
+  await using changes = await grid.evaluateHandle(node => {
+    let added = 0
+    const observer = new MutationObserver(records => {
+      for (const record of records) added += record.addedNodes.length
+    })
+    observer.observe(node, { childList: true })
+    return () => { observer.disconnect(); return [added, node.childElementCount] }
+  })
+  await chip('layout').click()
+  assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutPick .tcard')))
+  await using first = await grid.locator('canvas').first().elementHandle()
+  await w.keyboard.press('Enter')
+  assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutPick .tcard.is-on')))
+  assert.deepEqual(await changes.evaluate(read => read()), [364, 364])
+  assert.ok(await first.evaluate(node => node.isConnected))
+  await el('cutPickClose').click()
+  assert.ok(await chip('layout').evaluate(node => document.activeElement === node))
+  assert.equal(await grid.locator('canvas').count(), 0)
+  assert.ok(await first.evaluate(node => !node.isConnected))
+
+  await chip('decor').click()
+  const none = grid.locator('.tcard:not(:has(canvas))')
+  await none.click()
+  assert.ok(await none.evaluate(node => node.classList.contains('is-on')))
+  await el('cutPickAuto').click()
+  assert.ok(await none.evaluate(node => !node.classList.contains('is-on')))
+  await chip('trans').click()
+  assert.equal(await grid.locator('canvas[data-g=decor]').count(), 0)
+  assert.ok(await grid.locator('canvas[data-g=trans]').count() > 0)
+  await w.keyboard.press('Escape')
+  assert.ok(await el('cutPick').isHidden())
+  assert.ok(await chip('trans').evaluate(node => document.activeElement === node))
+  assert.equal(await grid.locator('canvas').count(), 0)
+  console.log('镜头手法仅创建一组卡片，选中、自动、换组、关闭释放与焦点归还通过')
+}
+
 async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) {
   await size(1192, 770)
   await el('modePro').click()
-  await frame.locator('#cutInfo .chip:enabled').first().click()
-  assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutPick .tcard')))
-  await w.keyboard.press('Enter')
-  const selected = await frame.evaluate(() => document.activeElement.matches('#cutPick .tcard.is-on'))
-  await el('cutPickClose').click()
-  assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutInfo button.chip')))
+  await checkShotCards({ frame, w, el })
   await frame.locator('[data-tab=tech]').click()
   const groups = frame.locator('#techLists details')
   assert.equal(await groups.count(), 10)
@@ -190,7 +225,7 @@ async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) 
   const reverse = frame.locator('#techLists details:has([data-lk=enter]) [data-a=flip]')
   await reverse.click()
   const hiddenOff = await frame.evaluate(() => window.J.ui.project.enabled.enter.cut === false)
-  assert.deepEqual({ selected, hiddenOff }, { selected: true, hiddenOff: true })
+  assert.ok(hiddenOff)
   await reverse.click()
   const first = off.first()
   const name = await first.locator('.pv-card-label').textContent()

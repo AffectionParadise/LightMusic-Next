@@ -244,11 +244,6 @@ export function editorPage(source) {
   adapt("$('app').inert = false; $('btnTour').focus();", "$('app').inert = false; J.endGuide(setMode);")
   adapt("  Object.assign(bub.style, { top: top + 'px', left: left + 'px' });",
     "  Object.assign(bub.style, { top: top + 'px', left: left + 'px' }); J.alignGuide(spot, bub, tg);")
-  adapt("cutPickClose.addEventListener('click', () => { closeCutPick(); updateCutInfo(); });",
-    "cutPickClose.addEventListener('click', () => J.closeShot(closeCutPick, updateCutInfo));")
-  adapt('  fillCutPick();\n  lastCutIdx = -2; updateCutInfo();', '  fillCutPick();\n  lastCutIdx = -2; updateCutInfo(); J.focusCut();')
-  adapt("const onKey = forced || cur;", "const onKey = forced || cur; const restoreCard = grid.contains(document.activeElement);")
-  adapt('  queueThumbs(grid);', "  queueThumbs(grid); if (restoreCard && document.activeElement === document.body) J.focusCut();")
   // 保留原有的组内默认项，批量操作不得重新勾选筛选结果外的手法。
   adapt(/if \(g === 'layout' && !items\.some\(k => en\[k\] !== false\)\) en\.center = true;[\s\S]*?if \(g === 'cam'\) en\.push = true;/,
     `if (g === 'layout' && shown.includes('center') && !items.some(k => en[k] !== false)) en.center = true;

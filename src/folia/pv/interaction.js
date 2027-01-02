@@ -127,6 +127,26 @@ export function setupInteraction(engine, t) {
     const target = pick.querySelector('.tcard.is-on, .tcard[aria-pressed=true]') || pick.querySelector('.tcard')
     target?.focus()
   }
+  // 同组卡片的名称和徽标来自固定注册表。预览每帧读取工程，事件回调读取当前镜头编号。
+  // 只有换组或改变画幅需要重建画布。跟随播放时不夺走面板之外的焦点。
+  engine.reuseShot = (grid, group, aspect, key, forced) => {
+    const format = aspect || '16:9'
+    if (!grid.firstChild || grid.dataset.group !== group || grid.dataset.aspect !== format) {
+      grid.dataset.group = group
+      grid.dataset.aspect = format
+      return false
+    }
+    const previous = grid.querySelector('.tcard.is-on')
+    // 装饰和转场的「无」是手动选择。自动编排本次没有效果时不能误标为手动关闭。
+    const chosen = forced === 'none' && (group === 'decor' || group === 'trans')
+      ? grid.firstElementChild : grid.querySelector('canvas[data-k="' + CSS.escape(key) + '"]')?.parentElement
+    if (previous !== chosen) {
+      previous?.classList.remove('is-on')
+      chosen?.classList.add('is-on')
+      if (grid.contains(document.activeElement)) engine.focusCut()
+    }
+    return true
+  }
   engine.closeShot = (close, update) => {
     const group = one('#cutInfo button[aria-pressed=true]')?.dataset.g
     close()

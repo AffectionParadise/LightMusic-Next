@@ -1,5 +1,39 @@
-// 筛选只临时展开命中的组。替换列表前读取上一屏的真实展开状态，避免异步 toggle 迟到或尚未触发。
 export function adaptTechniquePanel(adapt) {
+  // updateCutInfo 已经按当前播放位置调用 followCutPick。提前填充会在同一次点击创建两遍全部画布。
+  adapt("cutPickClose.addEventListener('click', () => { closeCutPick(); updateCutInfo(); });",
+    "cutPickClose.addEventListener('click', () => J.closeShot(closeCutPick, updateCutInfo));")
+  adapt('  fillCutPick();\n  lastCutIdx = -2; updateCutInfo();', '  lastCutIdx = -2; updateCutInfo(); J.focusCut();')
+  adapt("if (typeof cutPick !== 'undefined' && cutPick.g) fillCutPick();",
+    "if (typeof cutPick !== 'undefined' && cutPick.g) updateCutInfo();")
+  adapt("const onKey = forced || cur;\n  grid.innerHTML = '';",
+    `const onKey = forced || cur;
+  if (J.reuseShot(grid, g, S.project.aspect, onKey, forced)) return;
+  const restoreCard = grid.contains(document.activeElement);
+  releaseShotGrid();`)
+  adapt('  queueThumbs(grid);', `  queueThumbs(grid);
+  if (restoreCard && document.activeElement === document.body) J.focusCut();`)
+  // 关闭面板、移入无镜头区域或换组时只解除本组观察，右侧手法库仍共用同一个观察器。
+  adapt('function closeCutPick() {', `function releaseShotGrid() {
+  const grid = $('cutPickGrid');
+  if (!grid?.firstChild) return;
+  for (const cv of grid.querySelectorAll('canvas[data-g]')) {
+    previewObs?.unobserve(cv);
+    previewLive.delete(cv);
+  }
+  grid.replaceChildren();
+}
+function closeCutPick() {
+  releaseShotGrid();`)
+  adapt('    if (p) p.hidden = true;\n    return;\n  }\n  cutPick.line = cut.line;',
+    '    if (p) p.hidden = true;\n    releaseShotGrid();\n    return;\n  }\n  cutPick.line = cut.line;')
+  adapt('previewObs = new IntersectionObserver((ents) => {',
+    'previewObs = new IntersectionObserver((ents, observer) => {\n    if (observer !== previewObs) return;')
+  adapt('      const cv = e.target;\n      if (e.isIntersecting',
+    '      const cv = e.target;\n      if (!cv.isConnected) return;\n      if (e.isIntersecting')
+  // 筛选手法库会重建共享观察器，不能让仍在显示的镜头缩略图停在旧帧。
+  adapt('  resetPreviewWatch();', "  resetPreviewWatch();\n  if (cutPick.g) queueThumbs($('cutPickGrid'));")
+
+  // 筛选只临时展开命中的组。替换列表前读取上一屏的真实展开状态，避免异步 toggle 迟到或尚未触发。
   adapt('const openGroups = new Set();', 'const openGroups = new Set();\nlet filteringTech = false;')
   adapt("J.resetChecks(); box.innerHTML = '';", `
   if (!filteringTech) {
