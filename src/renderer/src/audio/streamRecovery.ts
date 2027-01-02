@@ -171,6 +171,15 @@ export function streamRecovery(
       if (live && playing) {
         clearTimeout(reconnect)
         reconnect = retry = engine.attempt = 0
+      } else if (playing && reconnect) {
+        // 点播可能在重连退避期间恢复。取消尚未执行的重载，避免回跳到断流处并白白消耗重试次数。
+        const media = playback.current()
+        if (media.readyState >= 3 && !media.error && !media.paused && !media.ended) {
+          clearTimeout(reconnect)
+          reconnect = 0
+          retry--
+          engine.attempt = retry
+        }
       }
       engine.waiting = false
       clearTimeout(stall)

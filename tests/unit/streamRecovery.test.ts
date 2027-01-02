@@ -100,6 +100,39 @@ it('暂停时清单失败只在恢复时重开一次', async () => {
   recovery.close()
 })
 
+it('点播在重连等待期间自行恢复时不重载媒体，后续真正断流仍有一次重试', async () => {
+  const { recovery, media, play, fail } = fixture()
+  recovery.monitor(true)
+  await vi.advanceTimersByTimeAsync(10599)
+  expect(recovery.reconnecting).toBe(true)
+  media.readyState = 3
+  recovery.onPlaying()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(media.load).not.toHaveBeenCalled()
+  expect(play).not.toHaveBeenCalled()
+  expect(recovery.reconnecting).toBe(false)
+  media.readyState = 1
+  expect(recovery.retryStream()).toBe(true)
+  await vi.advanceTimersByTimeAsync(600)
+  expect(media.load).toHaveBeenCalledOnce()
+  expect(play).toHaveBeenCalledOnce()
+  expect(recovery.retryStream()).toBe(false)
+  expect(fail).not.toHaveBeenCalled()
+  recovery.close()
+})
+
+it('点播未真正可播时迟到的播放事件不能撤销重试，已执行的重试不返还次数', async () => {
+  const { recovery, media } = fixture()
+  expect(recovery.retryStream()).toBe(true)
+  recovery.onPlaying()
+  await vi.advanceTimersByTimeAsync(600)
+  expect(media.load).toHaveBeenCalledOnce()
+  media.readyState = 3
+  recovery.onPlaying()
+  expect(recovery.retryStream()).toBe(false)
+  recovery.close()
+})
+
 it('直播恢复联网只重连一次，关闭后不再重连', async () => {
   const { recovery, s, play, events } = fixture(true)
   recovery.open('live', s.prefs)
