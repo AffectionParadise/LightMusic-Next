@@ -6,7 +6,8 @@ import { setupSound } from './dsp'
 import { glide, stereoInput } from './mixing'
 
 export function createAudioContext(state: State) {
-  // 静音上下文为原生输出提供时钟。高负载时较长周期能减少 Windows 合并唤醒导致的累计滞后。
+  // 静音上下文为原生输出提供时钟。双画布高负载下短暂的调度迟到会让读回跳过整周期，
+  // 普通独占多留一个 10 毫秒调度间隔。设备写入周期和每块 PCM 的帧数不随之改变。
   // 仅在开图时选择，保留低延迟和共享模式的响应速度，切换设备时不重建音频图。
   const exclusive = state.prefs.output === 'exclusive' && !state.prefs.lowLatency &&
     !state.outputFallback && !state.mePlayback
@@ -14,7 +15,7 @@ export function createAudioContext(state: State) {
   let ctx: AudioContext
   try {
     ctx = new AudioContext({
-      latencyHint: navigator.userAgent.includes('Windows') ? (exclusive ? 0.03 : 'playback') : 'interactive',
+      latencyHint: navigator.userAgent.includes('Windows') ? (exclusive ? 0.04 : 'playback') : 'interactive',
       ...(sampleRates.includes(initial) ? { sampleRate: initial } : {})
     })
   } catch {

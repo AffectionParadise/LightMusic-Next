@@ -163,12 +163,16 @@ it('本地原生交叉淡化保留原有预载时序', () => {
 })
 
 it.each([
-  ['Windows', 'exclusive', false, 0.03],
-  ['Windows', 'exclusive', true, 'playback'],
-  ['Windows', 'shared', false, 'playback'],
-  ['Windows', 'browser', false, 'playback'],
-  ['Linux', 'browser', false, 'interactive']
-] as const)('%s 的 %s 输出按低延迟设置 %s 选择音频回调周期', (userAgent, output, lowLatency, expected) => {
+  ['Windows', 'exclusive', false, 0.04, {}],
+  ['Windows', 'exclusive', false, 'playback', { outputFallback: true }],
+  ['Windows', 'exclusive', false, 'playback', { mePlayback: 'ready' }],
+  ['Windows', 'exclusive', false, 'playback', { mePlayback: 'loading' }],
+  ['Windows', 'exclusive', true, 'playback', {}],
+  ['Windows', 'shared', false, 'playback', {}],
+  ['Windows', 'browser', false, 'playback', {}],
+  ['Linux', 'exclusive', false, 'interactive', {}],
+  ['Linux', 'browser', false, 'interactive', {}]
+] as const)('%s 的 %s 输出按低延迟设置 %s 选择音频回调周期 %#', (userAgent, output, lowLatency, expected, route) => {
   vi.stubGlobal('localStorage', { getItem: () => '48000' })
   vi.stubGlobal('navigator', { userAgent })
   const create = vi.fn()
@@ -176,6 +180,7 @@ it.each([
     constructor(options: AudioContextOptions) { create(options) }
   })
   const state = empty()
+  Object.assign(state, route)
   Object.assign(state.prefs, { output, lowLatency })
   createAudioContext(state)
   expect(create).toHaveBeenCalledExactlyOnceWith({ latencyHint: expected, sampleRate: 48000 })
