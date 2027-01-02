@@ -168,7 +168,7 @@ internal static class Captions
     }
 
     // 后缀只能选择候选。文件不匹配、解析器拒读或没有可用行时，继续走原有的格式探测。
-    static bool TryParser(SubtitleFormat parser, List<string> lines, string file)
+    static bool TryParser(SubtitleFormat parser, List<string> lines, string file, int? expected = null)
     {
         Subtitle sub;
         try {
@@ -178,8 +178,45 @@ internal static class Captions
             parser.LoadSubtitle(sub, lines, file);
         } catch (Exception e) when (e is not OutOfMemoryException) { return false; }
         // 输出限额和文本处理错误不能当作格式不匹配继续尝试。
+        if (expected != null && sub.Paragraphs.Count != expected) return false;
         Rows(sub.Paragraphs, parser.Name);
         return tracks.Count != 0;
+    }
+
+    // 小型文本逐一遍历所有导入器时，冷启动的大部分开销花在无关格式上。
+    // 仅为解码成功且形状明确的文本提前选择候选，帧率、时长和正文仍由原导入器解释。
+    static bool TryTimedText(string file, string ext)
+    {
+        if ((ext != ".txt" && ext != ".xml") || new FileInfo(file).Length > 512 * 1024) return false;
+        List<string> lines;
+        try {
+            lines = File.ReadLines(file, new UTF8Encoding(false, true)).Take(10001).ToList();
+        } catch (DecoderFallbackException) { return false; }
+        if (lines.Count < 2 || lines.Count > 10000 || lines.Any(l => l.Length > 16384 || l.Contains('\0'))) return false;
+        if (ext == ".xml") {
+            int start = lines[0].StartsWith("<?xml ", StringComparison.Ordinal) ? 1 : 0;
+            if (lines.Count <= start + 2 || !lines[start].StartsWith("<Data ", StringComparison.Ordinal) ||
+                lines[^1] != "</Data>" || !lines.Skip(start + 1).SkipLast(1).All(line =>
+                    line.TrimStart().StartsWith("<Cue value=", StringComparison.Ordinal) &&
+                    line.EndsWith("</Cue>", StringComparison.Ordinal)))
+                return false;
+            return TryParser(new UnknownSubtitle67(), lines, file, lines.Count - start - 2);
+        }
+        const string time = @"\d{2}:[0-5]\d:[0-5]\d\.\d{2}";
+        bool Matches(string format, int step = 1)
+        {
+            if (lines.Count % step != 0) return false;
+            var pattern = new Regex(format, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
+            for (int i = 0; i < lines.Count; i += step)
+                if (!pattern.IsMatch(lines[i])) return false;
+            return true;
+        }
+        SubtitleFormat parser =
+            Matches(@"^\[\d+\.\d+ \d+\.\d+\] \S") ? new UnknownSubtitle93() :
+            Matches(@"^\d{4}:\d\d - \d{4}:\d\d \S") ? new UnknownSubtitle96() :
+            Matches("^" + time + " " + time + @" \S") ? new UnknownSubtitle57() :
+            Matches(@"^\d+ " + time + " " + time + " " + time + @"\t#F ", 2) ? new UnknownSubtitle95() : null;
+        return parser != null && TryParser(parser, lines, file, parser is UnknownSubtitle95 ? lines.Count / 2 : lines.Count);
     }
 
     static void Decode(string file, string ext, double rate)
@@ -218,6 +255,7 @@ internal static class Captions
             _ => null
         };
         if (binary != null && TryParser(binary, new List<string>(), file)) return;
+        if (TryTimedText(file, ext)) return;
         var sub = new Subtitle();
         var detected = sub.LoadSubtitle(file, out var encoding, null, true, rate);
         if (detected != null) Rows(sub.Paragraphs, detected.Name);

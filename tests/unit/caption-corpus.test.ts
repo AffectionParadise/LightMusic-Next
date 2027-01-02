@@ -151,6 +151,25 @@ it('PAC 二进制读取采用本次工程的帧率', async () => {
   expect(track.cues[1]).toMatchObject({ text: 'Water', start: 7.5, end: 9.1 })
 }, 15000)
 
+it.each([
+  ['UnknownSubtitle57.txt', 'Unknown 57', 4.48],
+  // 这种格式按字数推算结束点，替换为两个汉字后第一句持续一秒。
+  ['UnknownSubtitle67.xml', 'Unknown 67', 3],
+  ['UnknownSubtitle93.txt', 'Unknown 93', 4.5],
+  ['UnknownSubtitle95.txt', 'Unknown 95', 4.48],
+  ['UnknownSubtitle96.txt', 'Unknown 96', 4.48]
+] as const)('结构化字幕 %s 更名后仍按原生格式读取完整轨道', async (original, label, firstEnd) => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), 'lm-caption-text-'))
+  const path = join(temp.path, '任意文件名' + (original.endsWith('.txt') ? '.txt' : '.xml'))
+  const data = readFileSync(join(root, original), 'utf8').replaceAll('Orange', '橘色')
+  writeFileSync(path, data)
+  const [track] = await convert(path, 25)
+  expect(track.label).toBe(label)
+  expect(track.cues).toHaveLength(5)
+  expect(track.cues[0]).toMatchObject({ text: 'Line 1 橘色', start: 2, end: firstEnd })
+  expect(track.cues[4]).toMatchObject({ text: 'Line 5 橘色', start: 18 })
+}, 15000)
+
 it('后缀不符时回退到文本探测，重写同一路径后拒绝截断文件', async () => {
   using temp = mkdtempDisposableSync(join(tmpdir(), 'lm-caption-pac-'))
   const path = join(temp.path, '字幕.PAC')
