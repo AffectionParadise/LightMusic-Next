@@ -380,6 +380,29 @@ it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-
     dispatch({ sent: at + 159, issuedAt: 2159, time: 4.159 })
     expect(draw.mock.lastCall?.[1]).toBe(4.08)
     expect(timers.size).toBe(0)
+
+    // 合成停顿期间只对新鲜的首包提前绘制。子帧已更新、短时重复或恢复回调都不能连画。
+    now += 16
+    dispatch()
+    draw.mockClear()
+    now += 39
+    dispatch({ sent: now, time: 5, early: true })
+    now += 1
+    dispatch({ sent: now - 40, time: 5, early: true })
+    expect(draw).not.toHaveBeenCalled()
+    dispatch({ sent: now, time: 5.04, early: true })
+    expect(draw).toHaveBeenCalledExactlyOnceWith(now, 5.04)
+    now += 2
+    dispatch()
+    now += 44
+    dispatch({ sent: now, time: 5.086, early: true })
+    expect(draw).toHaveBeenCalledTimes(1)
+    expect(timers.size).toBe(0)
+    dispatch()
+    expect(draw).toHaveBeenCalledTimes(2)
+    now += 100
+    dispatch({ sent: now - 58, time: 5.186, early: true })
+    expect(draw).toHaveBeenLastCalledWith(now, 5.186)
   }
 )
 

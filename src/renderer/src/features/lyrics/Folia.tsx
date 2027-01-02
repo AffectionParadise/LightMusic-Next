@@ -10,7 +10,8 @@ import { largeCover } from '../../../../shared/picture'
 import { lyricFamily } from '../../../../shared/fonts'
 import { fontThemes } from '../../../../shared/foliaFonts'
 import { foliaContent, foliaPlaceholder } from '../../../../shared/folia'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { supportsEarlyRedraw } from '../../../../shared/foliumRedraw'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { setCinemaRoom } from '../../audio/cinemaRoom'
 import { captionContent, stageDecoration, stageTimeline } from '../../../../core/foliaCaptions'
 import { instrumentalThemeTitle } from '../../../../core/foliaAiInput'
@@ -20,6 +21,10 @@ import { active, type Clock, type Command, type State } from '../../../../shared
 import { engine } from '../../audio/dsp'
 import { spectrumFrameScheduler } from '../../audio/spectrumFrameScheduler'
 import cover from '../../../../../resources/icon/brand/cover.svg?inline'
+
+function stagePosition(position: number, period: number | undefined, still: boolean, offset: number) {
+  return period ? (still ? 2 : Math.max(0, position) % period) : position + offset
+}
 
 // 旧内置特效沿用字节量程和原有取平均方式，Folium 只使用归一化快照。
 function levels(bins: Uint8Array, rate: number) {
@@ -278,6 +283,10 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
       setCinemaRoom(port,null)
     }
   },[port,wallpaper,studio,display.cinema?.enabled,display.cinema?.spatial])
+  // 配置和首个频谱是两条消息，复用的画布可能在两者之间初始化。只在发送配置时读取起点，
+  // 避免把逐帧时间加入配置依赖，也不能用尚未交接的上一首位置。
+  const handoffTime = useEffectEvent(() =>
+    stagePosition(clock.session === s.session ? time : 0, placeholder?.duration, still, p.offset))
   // 同一提交内依次排入配置、新连接的采样器和时钟。暂停定位无法依赖下一次播放采样补发。
   useLayoutEffect(() => {
     if (!port) return
@@ -349,6 +358,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
         animateStyleSwitch,
         mixSession: overlap?.session,
         session: s.session,
+        initialTime: handoffTime(),
         analysis,
       }
     })
@@ -416,7 +426,7 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const publish = (timestamp: number, packet = clock) => {
       if (activePort.current !== port || reader.current !== stage) return
       const position = packet === clock ? time : packet.time
-      const stageTime = placeholder ? (still ? 2 : Math.max(0, position) % placeholder.duration) : position + p.offset
+      const stageTime = stagePosition(position, placeholder?.duration, still, p.offset)
       const spectrum = stage.read({
         session: s.session, timestamp, mediaTime: studio ? timestamp / 1000 : position,
         spectrumFrameId: studio ? undefined : packet.spectrumFrameId,
@@ -434,8 +444,8 @@ export function Folia({ s, coverColor, theme, clock, time, duration, preview, st
     const now = performance.now()
     if (mode === 'live' && !wallpaper) return stage.followClock(clock, now, publish)
     publish(now)
-    if (mode === 'preview') return stage.followPreview(now, publish)
-  }, [port, clock, s.session, time, placeholder, p.offset, p.style, p.speed, paused, still, studio, wallpaper, exporting, previewDuration])
+    if (mode === 'preview') return stage.followPreview(now, publish, supportsEarlyRedraw(p.style, fps))
+  }, [port, clock, s.session, time, placeholder, p.offset, p.style, p.speed, paused, still, studio, wallpaper, exporting, previewDuration, fps])
   // 缺少 WebGL2 时不同请求都可能渲染 Partita，须按请求样式匹配确认，不能按回退画布匹配。
   const visible = typeof stageState === 'object' ? stageState : undefined
   const ready = visible?.mode === p.style ? visible : undefined

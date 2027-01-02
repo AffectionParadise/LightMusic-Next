@@ -200,6 +200,33 @@ it('独立工作室没有播放时钟仍按 25 Hz 推进，隐藏、关闭和过
   scheduler.close()
 })
 
+it('补绘预览等待窗口停帧，重放 321 毫秒空档时每两次播放时钟唤醒一次且不污染其他预览', () => {
+  const { host, flush } = fakeHost()
+  const scheduler = createSpectrumFrameScheduler({ host })
+  const regular = scheduler.attachStage(), stage = scheduler.attachStage()
+  const draw = vi.fn(), other = vi.fn()
+  const publish = (now: number) => scheduler.publishClock({
+    session: 7, time: 12, duration: 120, bins: [1, 2], peak: 1, sampleRate: 48000
+  }, now)
+  regular.followPreview(0, other)
+  stage.followPreview(0, draw, true)
+  flush(40)
+  flush(52)
+  publish(80)
+  expect(draw.mock.calls).toEqual([[40]])
+  for (const t of [120, 160, 199, 240, 279, 320, 360]) publish(t)
+  expect(draw.mock.calls).toEqual([[40], [120], [199], [279], [360]])
+  expect(other.mock.calls).toEqual([[40], [199], [320]])
+  flush(373)
+  expect(draw).toHaveBeenCalledTimes(5)
+  flush(400)
+  expect(draw).toHaveBeenLastCalledWith(400)
+  stage.close()
+  publish(680)
+  expect(draw).toHaveBeenCalledTimes(6)
+  scheduler.close()
+})
+
 it('窗口停绘时用现有播放时钟唤醒逾期的预览，不混入实播内容或补画积压帧', () => {
   const { host, flush } = fakeHost()
   const open = vi.fn()

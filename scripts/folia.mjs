@@ -592,6 +592,7 @@ export function foliaCachePath() {
     join(root, 'src/renderer/src/ui/focus.css'),
     join(root, 'src/shared/fonts.css'),
     join(root, 'src/shared/fonts.ts'),
+    join(root, 'src/shared/foliumRedraw.ts'),
     join(root, 'src/shared/registerFont.ts'),
     archive,
     join(vendor, 'mods'),

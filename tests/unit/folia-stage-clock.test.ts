@@ -40,6 +40,32 @@ it('实播遵循预测上限，切换会话后旧帧和旧采样都不会绘制�
   clock.close()
 })
 
+it('换歌配置和首包之间不沿用旧预览的 8.965 秒，同曲补词也不能重置预览进度', () => {
+  const draw = vi.fn()
+  const clock = stageClock(draw)
+  clock.configure(1, false)
+  clock.receive({ ...packet(1, 8.965), previewDuration: 20 })
+  const late = frame!
+  draw.mockClear()
+  clock.configure(2, false, false, 0)
+  expect(draw).toHaveBeenCalledExactlyOnceWith(2, 0, 0, false)
+  expect(frame).toBeUndefined()
+  late(0)
+  clock.receive(packet(1, 9))
+  clock.configure(2, false, false, 15)
+  expect(draw).toHaveBeenCalledOnce()
+  clock.receive({ ...packet(2, 0), previewDuration: 20 })
+  vi.advanceTimersByTime(80)
+  clock.configure(2, false, false, 0)
+  expect(draw.mock.lastCall![1]).toBeCloseTo(0.08)
+  clock.configure(3, false, false, 35.5)
+  expect(draw).toHaveBeenLastCalledWith(3, 35.5, 35.5, false)
+  draw.mockClear()
+  clock.configure(4, false, false, NaN)
+  expect(draw).not.toHaveBeenCalled()
+  clock.close()
+})
+
 it('重复预览采样不重置时钟，暂停冻结，恢复后回绕，关闭时清理定时器', () => {
   const draw = vi.fn()
   const clock = stageClock(draw)

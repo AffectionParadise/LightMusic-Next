@@ -191,7 +191,7 @@ function Stage({ port }) {
           quantize,
           renderScale,
           antialias,
-          sampling, exporting, session,
+          sampling, exporting, session, initialTime,
           ...props
         } = data.config
         relay = !!relayActivity
@@ -344,13 +344,13 @@ function Stage({ port }) {
         if (pausedLyrics) {
           flushSync(() => {
             configure(props)
-            clock.configure(session, still, software)
+            clock.configure(session, still, software, initialTime)
           })
           return
         }
         if (wallpaper || props.animateStyleSwitch) React.startTransition(() => configure(props))
         else configure(props)
-        clock.configure(session, still, software)
+        clock.configure(session, still, software, initialTime)
       } else {
         if (!clock.accepts(data)) return
         // 旧端口只发送字节频段，不为它启动分析器。新端口在写入任一舞台信号前核对帧归属。

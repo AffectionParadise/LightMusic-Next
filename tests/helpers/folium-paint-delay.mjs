@@ -69,6 +69,8 @@ export function simulateBusySignal() {
 }
 
 export async function verifyPaintDelay(page, scenes, report, { glass, skew, extended, busy }) {
+  // 霓虹雨巷曾在正常送达 PCM 的同时两侧常规帧中断 321 毫秒。单独重放，不叠加消息延迟。
+  await observeDelay(page, scenes, report, glass, 321, false)
   // 复现隧道原始双侧停顿，再验证更长的停绘。四个舞台用同一组时限和像素断言。
   for (const duration of [352, 520]) await observeDelay(page, scenes, report, glass, duration, skew)
   // 非欧传送门实测两侧最长时钟空档为 3847 毫秒。默认只阻断动画回调，繁忙模式还在每侧注入一次查询结果。

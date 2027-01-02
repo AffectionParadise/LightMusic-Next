@@ -142,7 +142,7 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
   const playback = new Map<object, { session: number; emit: ClockListener }>()
   const previewPeriod = 40
   const fallbackPeriod = 3 * previewPeriod
-  const previews = new Map<object, { due: number; fallback: number; emit: (now: number) => void }>()
+  const previews = new Map<object, { due: number; fallback: number; early: boolean; emit: (now: number) => void }>()
 
   function closeSource() {
     sharedFrame = undefined
@@ -290,16 +290,19 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
           if (now < preview.fallback) continue
           // 只补偿单个采样周期内的时钟偏差。长间隔后从当前时刻重排，不补发积压帧。
           const anchor = now - preview.fallback < previewPeriod ? preview.fallback : now
-          preview.fallback = anchor + fallbackPeriod
+          // 适配补绘的舞台约每两个播放时钟唤醒一次。提前 8 毫秒接收轻微抖动，由宿主补足间距。
+          preview.fallback = preview.early ? now + 2 * previewPeriod - 8 : anchor + fallbackPeriod
           preview.due = now + previewPeriod
         } else {
-          // 空刷新只延续停绘保护。宿主停帧 100 毫秒后才接受中继，再留 10 毫秒给跨文档的帧相位。
+          // 只要窗口还在正常刷新，提前唤醒就从最新窗口帧起算，不能与常规采样重复。
+          if (preview.early) preview.fallback = now + previewPeriod
+          // 其他舞台的空刷新只延续停绘保护。宿主停帧 100 毫秒后才接受中继，再留 10 毫秒给跨文档的帧相位。
           // 每次都从空刷新重排三个采样周期，可能刚好错过下一个播放时钟，额外等近 40 毫秒。
           if (now < preview.due - 0.25) {
-            preview.fallback = Math.max(preview.fallback, now + 110)
+            if (!preview.early) preview.fallback = Math.max(preview.fallback, now + 110)
             continue
           }
-          preview.fallback = now + fallbackPeriod
+          if (!preview.early) preview.fallback = now + fallbackPeriod
           preview.due = (now - preview.due < previewPeriod ? preview.due : now) + previewPeriod
         }
         try { preview.emit(now) } catch { deliveryErrors++ }
@@ -406,8 +409,8 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
           if (playback.get(token) === entry) playback.delete(token)
         }
       },
-      followPreview(now: number, emit: (now: number) => void) {
-        const entry = { due: now + previewPeriod, fallback: now + fallbackPeriod, emit }
+      followPreview(now: number, emit: (now: number) => void, early = false) {
+        const entry = { due: now + previewPeriod, fallback: now + (early ? previewPeriod : fallbackPeriod), early, emit }
         if (stages.has(token)) {
           previews.set(token, entry)
           schedule()

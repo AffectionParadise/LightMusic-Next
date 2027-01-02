@@ -69,7 +69,7 @@ export function stageClock(draw: Tick) {
       if (!accepts(next) || still || next.paused || next.buffering) return
       return samePreview(sample, next) ? previewTime(sample) : next.time
     },
-    configure(next: number | undefined, staticMode: boolean, softwarePlayback = false) {
+    configure(next: number | undefined, staticMode: boolean, softwarePlayback = false, initialTime?: number) {
       if (closed) return
       software = softwarePlayback
       still = staticMode
@@ -78,6 +78,10 @@ export function stageClock(draw: Tick) {
         if (sample?.session !== next) sample = undefined
         advancing = false
         session = next
+        // 同一画布换歌时，上一首的最后位置仍在动画值里。先交接位置，首包到达前不外推、
+        // 不产生节拍，也不覆盖已收到的新会话采样或同曲预览的独立锚点。
+        if (!sample && next !== undefined && initialTime !== undefined && Number.isFinite(initialTime))
+          draw(next, initialTime, initialTime, false)
       }
       refresh()
     },

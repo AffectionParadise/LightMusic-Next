@@ -1,11 +1,12 @@
 import type { SpectrumFrame } from '../shared/spectrumFrame'
+import { supportsEarlyRedraw } from '../shared/foliumRedraw'
 import { foliumAudio, foliumBudget } from './foliumAudio'
 import { createFoliumPacer, foliumRate } from './foliumPacing'
 
 type Size = Readonly<{ width: number; height: number }>
 type Dispose = () => void
 type Frame = (timestamp: number) => void
-type Signal = (timestamp: number, redraw?: { time: number; sent: number; issuedAt: number }) => boolean
+type Signal = (timestamp: number, redraw?: { time: number; sent: number; issuedAt: number; early?: boolean }) => boolean
 type Resize = (size: Size) => void
 type Scope = {
   onFrame: (listener: Frame) => Dispose
@@ -51,6 +52,8 @@ export function createFoliumHost(
   const signals = new Map<Dispose, Signal>()
   let lastFrameAt = -Infinity
   let lastSignalAt = -Infinity
+  let earlyRedraw = false
+  let pending: ReturnType<typeof setTimeout> | undefined
   let relayed = 0
   const budgets = new Map<string, { users: number; cost: ReturnType<typeof foliumBudget> }>()
   const visible = () => !closed && !!state && !owner().hidden && !owner().defaultView?.closed
@@ -71,8 +74,13 @@ export function createFoliumHost(
     }
     return frame
   }
+  function cancelSignal() {
+    if (pending !== undefined) clearTimeout(pending)
+    pending = undefined
+  }
   function configure(next: StageState) {
     if (closed) return
+    cancelSignal()
     const previous = state
     const switched = !previous || previous.session !== next.session || previous.preview !== next.preview
     if (switched) {
@@ -84,8 +92,24 @@ export function createFoliumHost(
         previous.staticMode !== next.staticMode || previous.exporting !== next.exporting)
       revision++
     rate = foliumRate(next.frameLimit, next.preview, next.paused && !next.staticMode && !next.exporting)
+    earlyRedraw = supportsEarlyRedraw(next.mode, next.frameLimit)
     state = next
     if (still() || next.paused) snapshot = undefined
+  }
+  function relayFrame(at: number, time?: number) {
+    const age = at - sampled
+    const gap = at - lastFrameAt
+    // 常规帧后的第一份新鲜频谱可以提前补绘。连续补绘仍至少相隔 80 毫秒。
+    const early = gap < 100
+    if (early && (!earlyRedraw || lastSignalAt >= lastFrameAt || age >= 40 || !Number.isFinite(time))) return
+    lastSignalAt = at
+    // sent 含采样前的传输耗时，用于跨文档判过期。连续中继的间隔只取同一宿主的两个单调时刻。
+    const redraw = typeof time === 'number' && Number.isFinite(time) && age < 100 &&
+      (early || ((!rate || rate > 10) && gap >= (rate ? 2000 / rate : 0)))
+      ? { time, sent: Date.now() - age, issuedAt: at, ...(early && { early: true }) } : undefined
+    for (const relay of signals.values()) {
+      try { if (relay(at, redraw)) relayed++ } catch { skipped++ }
+    }
   }
   function accept(frame: SpectrumFrame, transitMs = 0, time?: number) {
     if (closed || state?.session === undefined || frame.session !== state.session || !Number.isSafeInteger(frame.frameId) ||
@@ -94,6 +118,7 @@ export function createFoliumHost(
       return false
     }
     const distinct = lastId !== frame.frameId
+    if (pending !== undefined) cancelSignal()
     lastId = frame.frameId
     snapshot = undefined
     if (!paused() && !frame.paused && frame.playing && frame.source === (state.preview ? 'preview' : 'live') &&
@@ -104,16 +129,19 @@ export function createFoliumHost(
       const at = now()
       sampled = Number.isFinite(transitMs) ? at - Math.max(0, transitMs) : -Infinity
       // 端口比主帧先恢复时，已核验的沙箱可按当前频段和歌词位置单次绘制，不补发动画回调或节拍。
-      if (signals.size && distinct && frameRevision === revision && at - lastFrameAt >= 100 &&
-          at - lastSignalAt >= 80 && at - sampled <= 350) {
-        lastSignalAt = at
-        const age = at - sampled
-        // sent 含采样前的传输耗时，用于跨文档判过期。连续中继的间隔只取同一宿主的两个单调时刻。
-        const redraw = typeof time === 'number' && Number.isFinite(time) && age < 100 &&
-          (!rate || rate > 10) && at - lastFrameAt >= (rate ? 2000 / rate : 0)
-          ? { time, sent: Date.now() - age, issuedAt: at } : undefined
-        for (const relay of signals.values()) {
-          try { if (relay(at, redraw)) relayed++ } catch { skipped++ }
+      if (signals.size && distinct && frameRevision === revision && at - lastFrameAt >= 40 && at - sampled <= 350) {
+        const wait = lastSignalAt + 80 - at
+        if (wait <= 0) relayFrame(at, time)
+        else if (earlyRedraw && wait <= 8 && lastSignalAt > lastFrameAt && Number.isFinite(time) && at - sampled + wait < 100) {
+          // 两个 40 毫秒时钟可能只隔 79 毫秒。只等剩余时间，不为取整误差再错过整个采样周期。
+          const timer = setTimeout(() => {
+            if (pending !== timer) return
+            pending = undefined
+            const current = now()
+            if (!paused() && snapshot === frame && frameRevision === revision &&
+                current - sampled < 100 && current - lastSignalAt >= 80) relayFrame(current, time)
+          }, Math.ceil(wait) + 1)
+          pending = timer
         }
       }
     }
@@ -131,6 +159,7 @@ export function createFoliumHost(
     if (!admit(current, rate, frameRevision !== revision)) return false
     // 中途切歌或换场景时，同一批剩余回调不能读到新会话。下一次宿主帧重新核验。
     timestamp = time
+    if (pending !== undefined) cancelSignal()
     lastFrameAt = now()
     frameRevision = revision
     return true
@@ -206,6 +235,7 @@ export function createFoliumHost(
       ended = true
       mounts.delete(close)
       signals.delete(close)
+      if (!signals.size) cancelSignal()
       frames.forEach(off => off())
       sizes.forEach(off => off())
       if (!--budget.users) budgets.delete(id)
@@ -246,6 +276,7 @@ export function createFoliumHost(
     },
     close() {
       closed = true
+      cancelSignal()
       state = snapshot = undefined
       mounts.forEach(stop => stop())
       budgets.clear()

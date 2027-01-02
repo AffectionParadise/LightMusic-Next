@@ -226,6 +226,79 @@ it('主帧停顿时内置桥只中继最新频段，陈旧、乱序、切歌和�
 
 const stages = ['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-spatial-glass']
 const views = stages.flatMap(id => [false, true].map(preview => ({ id, preview })))
+it.each(views)('$id 仅在短暂停顿中提前补绘，不能重播、追帧或突破低帧率，预览 $preview', ({ id, preview }) => {
+  const { host, element, tick, spend } = fixture()
+  const current = { ...config, mode: 'mod:' + id + ':stage', preview, frameLimit: 60 }
+  host.configure(current)
+  const view = { isPaused: () => false, readLiziSong: () => ({}) }
+  const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
+    onFrame: vi.fn(), onResize: vi.fn()
+  })
+  const relay = vi.fn(() => true)
+  Reflect.get(client.bind({ ...view }), 'onLiziSignal')(relay)
+  const send = (n: number, age = 0, time = 3) =>
+    host.accept(packet(n, 7, preview ? 'preview' : 'live'), age, time)
+  tick(0)
+  spend(39)
+  send(1)
+  spend(1)
+  send(2, 40)
+  send(3, 0, NaN)
+  send(3)
+  expect(relay).not.toHaveBeenCalled()
+  send(4)
+  expect(relay).toHaveBeenCalledWith(40, expect.objectContaining({ time: 3, early: true, issuedAt: 40 }))
+  spend(53)
+  send(5)
+  expect(relay).toHaveBeenCalledTimes(1)
+  spend(27)
+  send(6)
+  expect(relay).toHaveBeenLastCalledWith(120, { time: 3, issuedAt: 120, sent: expect.any(Number) })
+  relay.mockClear()
+  host.configure({ ...current, frameLimit: 24 })
+  tick(220)
+  spend(94)
+  send(7)
+  expect(relay).not.toHaveBeenCalled()
+  client.close()
+})
+
+it.each(['等待', '新包', '常规帧', '切歌', '暂停', '过期', '关闭'])('补绘包间隔 79 毫秒时只补足余量或作废，%s', action => {
+  vi.useFakeTimers()
+  const { host, element, tick, spend } = fixture()
+  try {
+    const id = 'lizi-674-neon-alley'
+    const current = { ...config, mode: 'mod:' + id + ':stage' }
+    host.configure(current)
+    const view = { isPaused: () => false, readLiziSong: () => ({}) }
+    const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
+      onFrame: vi.fn(), onResize: vi.fn()
+    })
+    const relay = vi.fn(() => true)
+    Reflect.get(client.bind({ ...view }), 'onLiziSignal')(relay)
+    tick(0)
+    spend(80)
+    host.accept(packet(1), 0, 2)
+    spend(79)
+    host.accept(packet(2), 0, 2.079)
+    expect(relay).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(1)
+    if (action === '新包') host.accept(packet(3), 100)
+    if (action === '常规帧') tick(160)
+    if (action === '切歌') host.configure({ ...current, session: 8 })
+    if (action === '暂停') host.configure({ ...current, paused: true })
+    if (action === '关闭') client.close()
+    spend(action === '过期' ? 100 : 2)
+    vi.advanceTimersByTime(10)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(relay).toHaveBeenCalledTimes(action === '等待' ? 2 : 1)
+    if (action === '等待') expect(relay).toHaveBeenLastCalledWith(161, expect.objectContaining({ time: 2.079 }))
+  } finally {
+    host.close()
+    vi.useRealTimers()
+  }
+})
+
 it.each(views)('$id 只给新鲜频段附带一次补绘位置，并遵守低帧率设置，预览 $preview', ({ id, preview }) => {
   const { host, element, tick, spend } = fixture()
   const current = { ...config, mode: 'mod:' + id + ':stage', preview }

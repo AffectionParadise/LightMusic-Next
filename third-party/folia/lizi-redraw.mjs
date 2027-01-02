@@ -75,6 +75,12 @@ export function adaptRedraw(id, source, replace) {
   }
   function requestSignal(redraw) {
     var gap = performance.now() - lastDraw;
+    // 宿主先发现短停顿，子画布可能已经恢复。提前绘制只认本周期的新包。
+    // 跨文档传输后已满 80 毫秒时按常规补绘核验，不能丢掉仍在有效期内的首包。
+    if (redraw.early && gap < 80) {
+      if (gap >= 40 && lastDraw !== signalDraw && Date.now() - redraw.sent < 40) drawSignal(redraw);
+      return;
+    }
     // 到达时间、系统时间和宿主时钟有不同的精度与起点。旧包没有单调时刻时才用两次采样时间作比较。
     var consecutive = lastDraw === signalDraw && lastSignal &&
       (Number.isFinite(redraw.issuedAt) && Number.isFinite(lastSignal.issuedAt)
