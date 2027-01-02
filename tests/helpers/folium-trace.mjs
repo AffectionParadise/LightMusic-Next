@@ -258,8 +258,9 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
   // 持续停绘诊断留到出现跨过频谱有效期的窗口空档才收回追踪，避免先被较短的抖动用掉。
   // 只改变封存追踪的时机。画布和频谱仍按原时限统计与验收。
   const stall = mode === '--trace-stall'
-  const stage = mode === '--trace-stage'
-  const pcm = mode === '--trace-pcm'
+  const earlySignal = mode === '--trace-wake' || mode === '--trace-submit'
+  const stage = mode === '--trace-stage' || mode === '--trace-submit'
+  const pcm = mode === '--trace-pcm' || mode === '--trace-wake'
   const whole = mode === '--trace-whole' || stall || stage || pcm
   const seconds = startup ? 12 : focus ? 4 : 50
   const start = startup ? 0 : Math.min(focus ? 110 : early ? 50 : late ? 140 : 90, Math.max(0, duration - seconds - 5))
@@ -280,7 +281,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
     })
     let sample
     try {
-      const observation = page.evaluate(({ ms, threshold, until, startup, whole, stage, pcm }) => new Promise(resolve => {
+      const observation = page.evaluate(({ ms, threshold, until, startup, whole, stage, pcm, earlySignal }) => new Promise(resolve => {
         const first = performance.now()
         let last = startup ? first : undefined, raf, max = 0, previous = first, slowestTimer = 0, lastStamp, slowest
         const pulse = setInterval(() => {
@@ -295,7 +296,8 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
         }
         if (stage) window.addEventListener('message', draw)
         if (pcm) window.foliumTrace.tapDelay = delay => {
-          if (delay.gap > threshold) finish(true, delay)
+          // 短间隔诊断等起播稳定后再触发，原有百毫秒诊断仍覆盖首包之后的整曲。
+          if (delay.gap > threshold && (!earlySignal || performance.now() - first >= 5000)) finish(true, delay)
         }
         function finish(triggered, hit) {
           const now = performance.now()
@@ -327,8 +329,8 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
           raf = requestAnimationFrame(next)
         }
         raf = requestAnimationFrame(next)
-      }), { ms: length, threshold: focus || startup ? 32 : stall ? 350 : stage ? 150 : 100,
-        until: focus ? start + 3 : 0, startup: startup || whole, whole, stage, pcm })
+      }), { ms: length, threshold: earlySignal ? 50 : focus || startup ? 32 : stall ? 350 : stage ? 150 : 100,
+        until: focus ? start + 3 : 0, startup: startup || whole, whole, stage, pcm, earlySignal })
       armed?.()
       sample = await observation
     } finally {

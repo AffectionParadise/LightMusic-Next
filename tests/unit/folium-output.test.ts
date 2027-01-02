@@ -86,10 +86,10 @@ it('区分单管线中的监视器启停和连续帧偏移下的迟到请求，�
   ])
 })
 
-it('采集探针分开统计音频图推进与事件交付，忽略其他处理器，重新计数后不携带旧间隔', () => {
+function tapProbe() {
   let time = 1000
   class Node {
-    context = { currentTime: 0 }
+    context = { currentTime: 0, baseLatency: 0.03 }
     port = new EventTarget()
     send(token: number) {
       this.port.dispatchEvent(new MessageEvent('message', { data: { token, bytes: [1] } }))
@@ -97,27 +97,57 @@ it('采集探针分开统计音频图推进与事件交付，忽略其他处理�
   }
   const page = { AudioWorkletNode: Node, top: {} }
   page.top = page
-  runInNewContext('(' + watchTapDelivery.toString() + ')()', { window: page, Date: { now: () => time } })
+  runInNewContext('(' + watchTapDelivery.toString() + ')()', {
+    window: page, Date: { now: () => time }, performance: { now: () => time }
+  })
   const open = (name: string) => Reflect.construct(page.AudioWorkletNode, [{}, name])
+  return { page, open, advance(ms: number) { time += ms }, result: () => Reflect.get(page, 'foliumTap') }
+}
+
+it('采集探针分开统计音频图推进与事件交付，忽略其他处理器，重新计数后不携带旧间隔', () => {
+  const { page, open, advance, result } = tapProbe()
   open('light-signal').send(3)
   const tap = open('light-tap')
   tap.send(1)
   const closing = { token: 1, tapBlocks: 0, tapMax: 0 }
   Reflect.set(page, 'foliumReturn', closing)
-  time += 141
+  advance(141)
   tap.context.currentTime = 0.032
   tap.send(1)
-  const result = () => Reflect.get(page, 'foliumTap')
   expect(result()[1].gaps).toEqual([{ at: 1000, gap: 141, graph: 32 }])
   expect(result()[3]).toBeUndefined()
   expect(JSON.stringify(result())).not.toContain('bytes')
   Reflect.set(page, 'foliumTap', {})
-  time += 2000
+  advance(2000)
   tap.send(2)
   expect(result()[2]).toMatchObject({ count: 1, over100: 0, max: 0 })
-  time += 200
+  advance(200)
   tap.send(2)
   expect(closing).toEqual({ token: 1, tapBlocks: 1, tapMax: 141, graphMs: 32 })
+})
+
+it('逐秒交付下界排除补发尖峰，保留短间隔累积的时钟差并按采集令牌隔离', () => {
+  const { page, open, advance, result } = tapProbe()
+  const tap = open('light-tap')
+  const delays: number[] = []
+  Reflect.set(page, 'foliumTrace', { tapDelay: ({ gap }: { gap: number }) => delays.push(gap) })
+  for (let ms = 0; ms <= 4000; ms += 10) {
+    if (ms) advance(10)
+    if ((ms > 1100 && ms < 1210) || (ms > 2010 && ms < 2070) ||
+        (ms > 1960 && ms < 2000) || (ms > 2960 && ms < 3000)) continue
+    const deficit = ms === 1210 ? 100 : ms >= 3000 ? 60 : ms >= 2000 ? 30 : 0
+    tap.context.currentTime = (ms - deficit) / 1000
+    tap.send(8)
+    if (ms >= 3000) tap.send(9)
+  }
+  expect(delays).toEqual([110, 60])
+  expect(result()[8]).toMatchObject({ over100: 1, max: 110, baseMs: 30, drift: {
+    windows: 4, steps: 2, totalMs: 60, delayed: [
+      { second: 2, change: 30, spread: 0, gap: 60, graph: 60, prior: { second: 1, gap: 110, graph: 10 } },
+      { second: 3, change: 30 }
+    ]
+  } })
+  expect(result()[9].drift).toEqual({ windows: 1, steps: 0, totalMs: 0, delayed: [] })
 })
 
 it('返回目录的首批操作和全部操作分别计时，最后一批完成后不再采样', () => {

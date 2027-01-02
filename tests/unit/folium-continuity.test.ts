@@ -75,10 +75,18 @@ it.each([
   { mode: '--trace-stall', threshold: 350, gap: 350 },
   { mode: '--trace-pcm', threshold: 100, gap: 104 },
   { mode: '--trace-pcm', threshold: 100, gap: 100 },
+  { mode: '--trace-wake', threshold: 50, gap: 51 },
+  { mode: '--trace-wake', threshold: 50, gap: 50 },
+  { mode: '--trace-submit', threshold: 50, gap: 52 },
+  { mode: '--trace-submit', threshold: 50, gap: 50 },
   { mode: '--trace-stage', threshold: 150, gap: 267 },
   { mode: '--trace-stage', threshold: 150, gap: 150 }
 ])('整曲追踪 $mode 在 $gap 毫秒间隔后按阈值或自然结束封存', async ({ mode, threshold, gap }) => {
   const triggered = gap > threshold
+  const base = threshold === 50 ? 5200 : 1200
+  const at = 1000 + base
+  const pcm = mode === '--trace-pcm' || mode === '--trace-wake'
+  const stage = mode === '--trace-stage' || mode === '--trace-submit'
   let complete!: (event: unknown) => void
   const cdp = {
     once(_: string, fn: typeof complete) { complete = fn },
@@ -88,7 +96,8 @@ it.each([
         eof: true, data: JSON.stringify({ traceEvents: [
           { pid: 1, tid: 1, name: 'lm-folium-stop', ts: 1500000 },
           { pid: 2, tid: 2, name: 'lm-folium-draw-0', ts: 1470000 },
-          { pid: 2, tid: 2, name: 'FireAnimationFrame', ph: 'X', ts: 1300000, dur: 4800 }
+          // 合成标记的单位为微秒，回调放在观测窗口的中点，短窗口同样覆盖该回调。
+          { pid: 2, tid: 2, name: 'FireAnimationFrame', ph: 'X', ts: 1470000 - gap * 500, dur: 4800 }
         ] })
       }
     },
@@ -114,23 +123,26 @@ it.each([
     })
   }
   const read = await captureCompositor(page, 193, mode, () => {
-    for (now = 100; now <= 1200; now += 100) step(now)
+    for (now = 100; now <= base; now += 100) {
+      if (mode === '--trace-wake' && now === 4900) foliumTrace.tapDelay?.({ gap: 90, at: 5810, graph: 30 })
+      step(now)
+    }
     expect(marks).toBe(0)
-    now = 1200 + gap
+    now = base + gap
     if (!triggered) foliumTrace.ended.push(193)
     step(now - 2)
-    if (mode === '--trace-pcm' && triggered) {
-      foliumTrace.tapDelay?.({ gap: 100, at: 2200, graph: 11 })
+    if (pcm && triggered) {
+      foliumTrace.tapDelay?.({ gap: threshold, at, graph: 11 })
       expect(marks).toBe(0)
-      foliumTrace.tapDelay?.({ gap, at: 2200, graph: 11 })
+      foliumTrace.tapDelay?.({ gap, at, graph: 11 })
     }
-    if (mode === '--trace-stage' && triggered) {
+    if (stage && triggered) {
       expect(marks).toBe(0)
       now += 30
-      draw?.({ data: { foliumDraw: 2, gap, at: 2200 } })
-      draw?.({ data: { foliumDraw: 1, gap: 150, at: 2200 } })
+      draw?.({ data: { foliumDraw: 2, gap, at } })
+      draw?.({ data: { foliumDraw: 1, gap: threshold, at } })
       expect(marks).toBe(0)
-      draw?.({ data: { foliumDraw: 0, gap, at: 2200 } })
+      draw?.({ data: { foliumDraw: 0, gap, at } })
     }
   })
   expect(marks).toBe(1)
@@ -138,11 +150,11 @@ it.each([
   expect(foliumTrace.tapDelay).toBeUndefined()
   const result = await read()
   expect(result).toMatchObject({
-    triggered, threshold, spanMs: triggered ? gap : 1000, at: triggered ? 2200 : now, dataLossOccurred: true
+    triggered, threshold, spanMs: triggered ? gap : 1000, at: triggered ? at : now, dataLossOccurred: true
   })
-  if (mode === '--trace-stage' && triggered)
+  if (stage && triggered)
     expect(result).toMatchObject({ side: 0, notifyMs: 30, phases: { animation: { maxMs: 4.8 } } })
-  if (mode === '--trace-pcm' && triggered)
+  if (pcm && triggered)
     expect(result).toMatchObject({ graphMs: 11, notifyMs: 0, audio: [] })
 })
 
@@ -318,6 +330,14 @@ it('舞台只在首次真实绘制空档超过 150 毫秒时发出追踪标记�
   gl.drawArrays()
   expect(marks).toEqual(['lm-folium-draw-0'])
   expect(messages).toEqual([{ foliumDraw: 0, gap: 267, at: 650 }])
+  const start = now
+  trace.reset(1, true)
+  for (const step of [0, 80, 4900, 50, 51, 150]) {
+    now += step
+    gl.drawArrays()
+  }
+  expect(marks).toEqual(['lm-folium-draw-0', 'lm-folium-draw-1'])
+  expect(messages[1]).toEqual({ foliumDraw: 1, gap: 51, at: start + 5530 })
 })
 
 it('整曲超过十二次长帧后，后半段更长的时钟、绘制和频谱空档仍可与 PCM 对齐', () => {

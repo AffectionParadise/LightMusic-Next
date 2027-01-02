@@ -42,8 +42,9 @@ const skew = args.includes('--stall-skew')
 const extended = args.includes('--stall-long')
 const busy = args.includes('--stall-busy')
 const stall = skew || extended || busy || args.includes('--stall')
-const trace = args.find(arg => ['--trace-pcm', '--trace-stage', '--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
-if (trace === '--trace-pcm') assert.ok(endpoint, '采集延迟追踪需要 --endpoint')
+const fromStart = ['--trace-start', '--trace-whole', '--trace-stall', '--trace-stage', '--trace-pcm', '--trace-wake', '--trace-submit']
+const trace = args.find(arg => [...fromStart, '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
+if (trace === '--trace-pcm' || trace === '--trace-wake') assert.ok(endpoint, '采集延迟追踪需要 --endpoint')
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
@@ -271,7 +272,8 @@ try {
     await app.evaluate(() => { globalThis.foliumOutputs.length = 0 })
   }
   for (const [index, frame] of [main, studio].entries())
-    await frame.evaluate(side => window.starTrace.reset(side), trace === '--trace-stage' ? index : undefined)
+    await frame.evaluate(([side, early]) => window.starTrace.reset(side, early),
+      [trace === '--trace-stage' || trace === '--trace-submit' ? index : undefined, trace === '--trace-submit'])
   await w.evaluate(() => window.foliumTrace.reset())
   if (full && !actionsOnly) await w.evaluate(watchFoliumClocks)
   const start = usage()
@@ -287,7 +289,7 @@ try {
     const ended = () => w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
       { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
     let initial
-    if (['--trace-start', '--trace-whole', '--trace-stall', '--trace-stage', '--trace-pcm'].includes(trace)) {
+    if (fromStart.includes(trace)) {
       const armed = Promise.withResolvers()
       const [recording, route] = await Promise.all([
         captureCompositor(w, duration, trace, armed.resolve),

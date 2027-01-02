@@ -74,6 +74,47 @@ export function watchExclusiveSink() {
 export function watchTapDelivery() {
   if (window !== window.top) return
   window.foliumTap = {}
+  // 用单调时钟按秒取交付偏差的下界。线程短时阻塞后补发的批次不应算成持续的音频图滞后。
+  // 原始最大间隔和首尾时钟仍各自记录，只有已结束的整秒参与下界对照。
+  const clocks = new WeakMap()
+  function observeClock(record, position) {
+    const now = performance.now()
+    let clock = clocks.get(record)
+    if (!clock) {
+      clock = { start: now, initial: position, second: 0, low: 0, high: 0, max: 0, advance: 0 }
+      clocks.set(record, clock)
+      record.drift = { windows: 0, steps: 0, totalMs: 0, delayed: [] }
+    }
+    const elapsed = now - clock.start
+    const lag = Math.round(elapsed - (position - clock.initial))
+    const second = Math.floor(elapsed / 1000)
+    if (clock.second !== second) {
+      const result = record.drift
+      clock.base ??= clock.low
+      const change = clock.low - (clock.previous ?? clock.low)
+      result.totalMs = clock.low - clock.base
+      result.windows++
+      if (change >= 20) {
+        result.steps++
+        // 本秒下界首次整体抬高时，真正的迟到通常发生在前一秒的中途。保留相邻两段，不能直接认定因果。
+        if (result.delayed.length < 16)
+          result.delayed.push({ second: clock.second, change, spread: clock.high - clock.low,
+            gap: Math.round(clock.max), graph: clock.advance, prior: clock.prior })
+      }
+      clock.previous = clock.low
+      clock.prior = { second: clock.second, gap: Math.round(clock.max), graph: clock.advance }
+      clock.second = second
+      clock.low = clock.high = lag
+      clock.max = clock.advance = 0
+    }
+    clock.low = Math.min(clock.low, lag)
+    clock.high = Math.max(clock.high, lag)
+    if (clock.last !== undefined && now - clock.last > clock.max) {
+      clock.max = now - clock.last
+      clock.advance = position - record.position
+    }
+    clock.last = now
+  }
   window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
     construct(target, args, receiver) {
       const node = Reflect.construct(target, args, receiver)
@@ -82,6 +123,7 @@ export function watchTapDelivery() {
           const record = window.foliumTap[data.token] ??= { count: 0, max: 0, over100: 0, gaps: [],
             baseMs: Math.round(node.context.baseLatency * 1000) }
           const now = Date.now(), position = Math.round(node.context.currentTime * 1000)
+          observeClock(record, position)
           if (record.count) {
             const gap = now - record.last
             const returning = window.foliumReturn
@@ -93,10 +135,12 @@ export function watchTapDelivery() {
               }
             }
             record.max = Math.max(record.max, gap)
-            if (gap > 100) {
-              record.over100++
+            if (gap > 50) {
               const delay = { at: record.last, gap, graph: position - record.position }
-              if (record.gaps.length < 12) record.gaps.push(delay)
+              if (gap > 100) {
+                record.over100++
+                if (record.gaps.length < 12) record.gaps.push(delay)
+              }
               window.foliumTrace?.tapDelay?.(delay)
             }
           }
