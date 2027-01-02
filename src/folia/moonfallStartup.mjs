@@ -1,5 +1,25 @@
 import { once } from './visualizerPatch.mjs'
 
+// 月落星阶从整首时间轴选行。播放时切行还会收到 onChange，若输入未变，
+// 由下一次宿主帧接手。倒拖、较大幅度前跳、暂停和可见参数变更仍即时交付。
+export function moonfallClient(source) {
+  let code = once(source, 'const paint = () => {', `let lastLiveMs = -Infinity;
+    const paint = (clockOnly = false) => {`)
+  const live = 'const playing = !fixed && !paused;'
+  // 沿用引擎的 120 毫秒连续时钟范围。暂停和静态预览清除基准，恢复播放必须先画首帧。
+  code = once(code, live, live + `
+        if (clockOnly && playing && positionMs >= lastLiveMs && positionMs - lastLiveMs < 120) return;
+        lastLiveMs = playing ? positionMs : -Infinity;`)
+  const change = 'const offChange = ctx.onChange(() => {'
+  code = once(code, change, change + `
+            const wasVisible = visible, previousTitle = title, previousOptions = optionsKey;
+            const previousCover = coverUrl, previousFont = fontStack, previousSong = song;`)
+  const updated = 'staticMs = staticInfoOf(ctx, song, staticIndex);\n            }\n            paint();'
+  return once(code, updated, updated.replace('paint();', `paint(wasVisible === visible &&
+                previousTitle === title && previousOptions === optionsKey && previousCover === coverUrl &&
+                previousFont === fontStack && previousSong === song);`))
+}
+
 // 保留单份确定性的月面像素，重复进入时避免重新计算 360 × 360 次噪声和三角函数。
 // 不缓存画布、引擎或封面。命中时也恢复生成结束时的随机序列位置。
 function moonfallLayers(code) {

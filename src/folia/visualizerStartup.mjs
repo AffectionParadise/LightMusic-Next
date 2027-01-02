@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { once } from './visualizerPatch.mjs'
 import { songHandover, machiScreen, machiSigns, machiSong } from './songHandover.mjs'
 import { embeddedPrecision, minifiedPrecision, sharedPrecision, pixi, client } from './pixiStartup.mjs'
-import { moonfall } from './moonfallStartup.mjs'
+import { moonfall, moonfallClient } from './moonfallStartup.mjs'
 import { adaptRings, adaptSonnet, adaptTempera } from './pixiSong.mjs'
 
 // 街景函数很大，ANGLE 在 D3D11 上分别展开擦痕和水珠两处调用，冷编译会阻塞预览。
@@ -68,6 +68,7 @@ function community(code, path) {
       throw Error('Font invalidation changed in ' + path)
     let next = once(code, 'if (document.fonts?.ready) {',
       'if (!document.fonts?.addEventListener && document.fonts?.ready) {')
+    if (path.endsWith('/moonfall/client.mjs')) return moonfallClient(next)
     if (path.endsWith('/signal-channel/client.mjs')) {
       // 快速切换时加载可能尚未返回引擎，销毁入口也必须能取消它。
       next = once(next, 'void createSignalEngine(host, {',

@@ -10,6 +10,85 @@ async function engine() {
   return adaptVisualizerStartup(readFileSync(file, 'utf8'), file)
 }
 
+// 直接运行内置客户端的挂载与事件路径，只替换画布引擎，核对送达引擎的时间与输入。
+async function mountedMoon(staticMode = false) {
+  const { adaptVisualizerStartup } = await import(startup)
+  const client = 'third-party/folia/mods/community/moonfall/client.mjs'
+  const source = adaptVisualizerStartup(readFileSync(client, 'utf8'), client)
+  const start = source.indexOf('const read = ')
+  const end = source.indexOf('export default function activate')
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  const update = vi.fn()
+  const engine = { update, setSettings: vi.fn(), setFont: vi.fn(), dispose: vi.fn() }
+  const noop = () => {}
+  const mount = runInNewContext(source.slice(start, end) + 'mountMoonfall', {
+    document: { createElement: () => ({ style: {}, remove: noop }) },
+    createMoonfallEngine: () => engine, optionsOf: (settings: object) => settings,
+    keywordColorRanges: () => [], wordColorsOf: (theme: { colors: string[] }) => theme.colors,
+    wordColorsKeyOf: JSON.stringify
+  })
+  const data = { time: 3.99, paused: false, title: 'A', font: 'Sans', size: 1, showText: true,
+    cover: '', colors: [] as string[] }
+  let frame = noop, change = noop
+  const close = mount({ theme: { resolveFontStack: () => data.font } }, { appendChild: noop }, {
+    staticMode, staticLineIndex: 0, get song() { return data }, lines: [{ fullText: 'A', startTime: 4, endTime: 6 }],
+    getTheme: () => data, getDisplay: () => data, getSettings: () => ({ size: data.size }),
+    getCoverUrl: () => data.cover, lyricTime: { get: () => data.time }, isPaused: () => data.paused,
+    onFrame(cb: typeof noop) { frame = cb; return noop },
+    onChange(cb: typeof noop) { change = cb; return noop },
+    onResize: () => noop
+  })
+  return { update, data, change, frame, close }
+}
+
+it('换行通知不会在刚绘制的播放帧后重复提交，下一帧仍读取最新时间', async () => {
+  const { data, update, change, frame, close } = await mountedMoon()
+  data.time = 4
+  change()
+  change()
+  expect(update).toHaveBeenCalledTimes(1)
+  data.time = 4.0625
+  frame()
+  expect(update.mock.calls.map(args => args[0])).toEqual([3990, 4062.5])
+  for (const time of [2, 8]) {
+    data.time = time
+    change()
+  }
+  data.paused = true
+  change()
+  data.time = 8.01
+  change()
+  data.paused = false
+  change()
+  close()
+  change()
+  frame()
+  expect(update.mock.calls.slice(2).map(args => args.slice(0, 2))).toEqual([
+    [2000, true], [8000, true], [8000, false], [8010, false], [8010, true]
+  ])
+})
+
+it('同一时刻改参数、封面、字体、歌曲、关键词或恢复显示不能被换行去重吞掉', async () => {
+  const { data, update, change, close } = await mountedMoon()
+  for (const patch of [{ size: 2 }, { cover: 'B' }, { font: 'Serif' }, { title: 'B' }, { colors: ['red'] }]) {
+    Object.assign(data, patch)
+    change()
+    change()
+  }
+  expect(update).toHaveBeenCalledTimes(6)
+  data.showText = false
+  change()
+  data.showText = true
+  change()
+  expect(update).toHaveBeenCalledTimes(7)
+  close()
+  const still = await mountedMoon(true)
+  still.change()
+  expect(still.update.mock.calls.map(args => args.slice(0, 2))).toEqual([[5950, false], [5950, false]])
+  still.close()
+})
+
 it('月落星阶的渐变只裁掉同侧离屏的面，保留穿越视口和抗锯齿边缘', async () => {
   const code = await engine()
   const start = code.indexOf('function faceVisible(')
