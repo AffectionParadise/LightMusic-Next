@@ -1,5 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { choice, recall, useRecord } from '../../ui/browseMemory'
 import { useBrowsePosition } from '../../ui/useBrowsePosition'
 import { viewId } from '../../../../core/browseMemory'
@@ -31,20 +31,23 @@ import { homeNames, homeProtocols, needsUsername, supportsRemote, type HomeComma
 import { HomeProgress } from './HomeProgress'
 import { homeRefreshRow, useHomeRefresh } from './HomeRefresh'
 import { HomeDevices } from './HomeDevices'
-import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
+import { MediaDialog, MediaEmpty, MediaFeedback, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 
-// 仅说明和地址字段改变高度，凭据、记住开关及提交按钮始终处于常规布局流。
-function ConnectionSection({ children }: { children: ReactNode }) {
+// 只为协议增减字段做高度过渡。缩放和中英文换行必须立即采用新行高。
+function ConnectionSection({ protocol, children }: { protocol: HomeProtocol; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const content = body.current!
     const frame = content.parentElement!
+    let first = true
     const observer = new ResizeObserver(([entry]) => {
+      frame.toggleAttribute('data-switch', first && frame.style.getPropertyValue('--section-height') !== '')
+      first = false
       frame.style.setProperty('--section-height', entry.borderBoxSize[0].blockSize + 'px')
     })
     observer.observe(content, { box: 'border-box' })
     return () => observer.disconnect()
-  }, [])
+  }, [protocol])
   return (
     <div className="hub-section">
       <div ref={body}>{children}</div>
@@ -55,6 +58,7 @@ function ConnectionSection({ children }: { children: ReactNode }) {
 export function HomePanel({ s, en, open, send, set }: Shared) {
   const cn = (zh: string, eng: string) => (en ? eng : zh)
   const h = s.home
+  const connectionId = useId()
   const menu = useItemMenu()
   const [tab, choose] = useState(() => Number(choice('tab', 'home.tab', ['0','1','2'], '0')))
   const [selected, select] = useState<HomeProtocol>('jellyfin')
@@ -103,6 +107,8 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
     }
   }, [deviceView, task.busy])
   if (!h) return null
+  const connecting = tab === 0 && !h.host
+  const feedback = <MediaFeedback en={en} task={task} cancel={() => send({ type: 'home', action: 'cancel' })} />
   const connect = cn('正在连接服务器…', 'Connecting…')
   const browse = (value: string) => act('browse', { value: value.trim() }, cn('正在搜索…', 'Searching…'))
   const forget = h.saved && (
@@ -145,11 +151,16 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
       active={tab}
       choose={choose}
       task={task}
-      cancel={() => send({ type: 'home', action: 'cancel' })}
     >
-      {tab === 0 && !h.host && (
+      {!connecting && feedback}
+      {connecting && (
         <MediaIntro
-          home
+          homeAction={
+            <button form={connectionId} disabled={task.busy} className="hub-action strong" type="submit">
+              <Plug />
+              {cn('连接服务器', 'Connect')}
+            </button>
+          }
           caption={cn('你的私人曲库', 'Your private library')}
           icon={Music2}
           hint={cn(
@@ -157,7 +168,8 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
             'Browse music, save tracks locally and control your own devices.'
           )}
         >
-          <ConnectionSection>
+          {feedback}
+          <ConnectionSection protocol={protocol}>
             <h3 className="hub-type">
               {cn('媒体库类型', 'Library type')}
               <MenuButton
@@ -198,6 +210,7 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
             </div>
           )}
           <ValidatedForm
+            id={connectionId}
             en={en}
             autoComplete="off"
             onSubmit={(e) => {
@@ -221,7 +234,7 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
               search('')
             }}
           >
-            <ConnectionSection>
+            <ConnectionSection protocol={protocol}>
               <div className="hub-field">
                 <label htmlFor="home-server">{cn('服务器地址', 'Server address')}</label>
                 <span className="hub-input">
@@ -289,10 +302,6 @@ export function HomePanel({ s, en, open, send, set }: Shared) {
                 ? cn('记住连接，替换已保存的凭证', 'Remember and replace saved credentials')
                 : cn('使用系统密钥库记住连接', 'Remember with system secure storage')}
             </label>
-            <button disabled={task.busy} className="hub-action strong" type="submit">
-              <Plug />
-              {cn('连接服务器', 'Connect')}
-            </button>
           </ValidatedForm>
         </MediaIntro>
       )}

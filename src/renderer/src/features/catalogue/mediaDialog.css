@@ -25,7 +25,7 @@
   align-self: center;
 }
 .hub-device,
-.hub-transfer button {
+.hub-transfer > div {
   background: var(--card-surface);
   border: 1px solid var(--line);
   border-radius: var(--card-radius);
@@ -47,19 +47,40 @@
   gap: 16px;
   margin-block: 24px;
 }
-.hub-transfer button {
-  flex-direction: column;
-  align-items: start;
-  text-align: left;
-  justify-content: flex-start;
+/* 键盘定位只需容纳操作名，指针仍可点击整张卡片。 */
+.hub-transfer > div {
+  position: relative;
+  min-width: 0;
 }
-:where(html:not([data-list-keys])) .hub-transfer button:enabled:hover {
+.hub-transfer button {
+  position: static;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  margin-bottom: 8px;
+  border-radius: var(--field-radius);
+  gap: 10px;
+}
+.hub-transfer button:focus-visible {
+  outline-offset: 3px;
+}
+.media-hub .hub-progress .hub-help {
+  margin-top: 8px;
+}
+.hub-transfer button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius);
+}
+:where(html:not([data-list-keys])) .hub-transfer > div:has(button:enabled:hover) {
   background: var(--selected);
 }
 .media-hub .hub-transfer svg {
   width: 25px;
   height: 25px;
-  margin-bottom: 10px;
 }
 .hub-transfer b {
   font-size: 16px;
@@ -68,7 +89,26 @@
   color: var(--muted);
   line-height: 1.6;
 }
+/* 两种布局各有一个滚动区，预留焦点环与滚动条，避免出现滚动条时按钮和字段错开。 */
+@container (width > 600px) {
+  .hub-connect .hub-connect-scroll {
+    overflow: visible;
+  }
+  .media-hub .hub-connect .hub-form {
+    align-self: stretch;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    margin: -5px -12px -5px -5px;
+    padding: 5px calc(var(--action-inset) + 5px) 5px 5px;
+  }
+  .media-hub .hub-connect .hub-poster {
+    min-height: 0;
+  }
+}
 @container (max-width: 730px) {
+  .media-hub .hub-connect {
+    --action-inset: 0px;
+  }
   .media-hub .hub-header {
     gap: 12px;
   }
@@ -140,8 +180,7 @@
   .hub-connect .hub-field {
     gap: 5px;
   }
-  .media-hub .hub-connect form > .hub-action {
-    margin-top: 0;
+  .media-hub .hub-connect > .hub-action {
     min-height: 36px;
   }
 }
@@ -150,9 +189,6 @@
     .hub-connect .hub-field {
       grid-template-columns: 28% minmax(0, 1fr);
       overflow-wrap: anywhere;
-    }
-    :where(.hub-connect) .hub-poster {
-      min-height: 280px;
     }
   }
 }
@@ -185,6 +221,24 @@
     display: flex;
     flex-direction: column;
     padding-block: 12px;
+  }
+  .hub-connect .hub-form {
+    overflow: visible;
+  }
+  .hub-connect-scroll {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-gutter: stable both-edges;
+    gap: 4cqi;
+    margin: -5px -12px;
+    padding: 5px;
+  }
+  .media-hub .hub-connect > .hub-action {
+    align-self: center;
+    width: min(410px, 100%);
+    min-height: 36px;
   }
   .hub-form {
     width: 100%;
@@ -240,6 +294,15 @@
   .hub-transfer {
     grid-template-columns: 1fr;
   }
+  .hub-transfer > div {
+    padding: 14px;
+  }
+  .hub-progress .hub-bar {
+    flex-wrap: wrap;
+  }
+  .hub-progress .hub-bar > .hub-copy {
+    flex-basis: 100%;
+  }
   .hub-server,
   .hub-summary,
   .hub-page .hub-entry {
@@ -260,6 +323,44 @@
     white-space: normal;
     min-width: min-content;
     overflow-wrap: normal;
+  }
+}
+@container (max-width: 450px) {
+  .media-hub .hub-nav button {
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+  .hub-connect .hub-type,
+  .hub-connect .hub-type .hub-action {
+    text-wrap: balance;
+  }
+  .hub-connect .hub-type {
+    flex-wrap: nowrap;
+  }
+  .hub-connect .hub-type .hub-action {
+    flex-shrink: 1;
+    height: auto;
+    padding-block: 5px;
+    white-space: normal;
+  }
+}
+@media (max-height: 340px) {
+  .media-hub .hub-connect {
+    padding-block: 8px;
+  }
+  @container (max-width: 650px) {
+    .media-hub .hub-header {
+      padding-top: 4px;
+    }
+    .media-hub .hub-nav {
+      margin-bottom: 4px;
+    }
+  }
+  @container (width > 600px) {
+    .hub-connect .hub-poster > div {
+      padding: 6px 10px;
+      background: #0a0915bd;
+    }
   }
 }
 @container (max-width: 380px) {

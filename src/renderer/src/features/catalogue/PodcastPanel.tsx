@@ -29,7 +29,7 @@ import { askUser } from '../../ui/DecisionDialog'
 import { ValidatedForm } from '../../ui/ValidatedForm'
 import { FieldClear } from '../../ui/Inputs'
 import { active, timestamp } from '../../../../shared/model'
-import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
+import { MediaDialog, MediaEmpty, MediaFeedback, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 import { MediaLandscape } from './MediaLandscape'
 import { EmptyState } from '../../ui/EmptyState'
 
@@ -164,8 +164,8 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
       active={tab}
       choose={choose}
       task={task}
-      cancel={() => send({ type: 'podcast', action: 'cancel', id: '' })}
     >
+      <MediaFeedback en={en} task={task} cancel={() => send({ type: 'podcast', action: 'cancel', id: '' })} />
       {tab === 1 && (
         <MediaIntro
           caption={cn('离线收听', 'Listen offline')}

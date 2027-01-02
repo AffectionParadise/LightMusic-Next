@@ -145,13 +145,36 @@
   height: auto;
   max-height: calc(100% - 24px);
 }
-.hub-connect {
+/* 连接操作独占一行。双栏时海报跨两行，窄窗时它随表单一起滚动。 */
+.media-hub .hub-connect {
+  --action-inset: 2cqi;
   flex: 0 1 auto;
-  grid-auto-rows: max-content;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: clamp(8px, 2vh, 18px);
+  overflow: visible;
+}
+.hub-connect-scroll {
+  display: contents;
+}
+.hub-connect .hub-poster {
+  grid-row: 1 / -1;
 }
 .hub-connect .hub-form {
   flex: none;
   min-width: 0;
+  min-height: 0;
+}
+.hub-connect :is(.hub-form, .hub-connect-scroll) {
+  overscroll-behavior: contain;
+  scroll-padding-block: 5px;
+}
+.media-hub .hub-connect .hub-notice {
+  margin: 0 0 10px;
+}
+.media-hub .hub-connect > .hub-action {
+  min-height: 43px;
+  margin-right: var(--action-inset);
+  font-size: 15px;
 }
 .hub-section > div {
   display: flow-root;
@@ -168,6 +191,8 @@
     height: var(--section-height, auto);
     overflow: clip;
     overflow-clip-margin: 5px;
+  }
+  main:not(.reduce, .still-overlays) .hub-section[data-switch] {
     transition: height var(--disclosure-time) var(--ease-out);
   }
   main:not(.reduce, .still-overlays) .hub-section :is(p, .hub-field + .hub-field) {

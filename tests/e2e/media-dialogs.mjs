@@ -1,4 +1,5 @@
 import { clickGlyph } from '../helpers/icon-target.mjs'
+import { checkHomeLayout } from '../helpers/home-connection-layout.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -405,6 +406,7 @@ try {
         fits:
           root.getBoundingClientRect().bottom <= innerHeight &&
           intro.scrollHeight <= intro.clientHeight + 1 &&
+          [...intro.querySelectorAll('.scroll')].every(el => el.scrollHeight <= el.clientHeight + 1) &&
           bottom('button[type=submit]') <= bounds.bottom &&
           bottom('.hub-poster > div') <= bounds.bottom
       }
@@ -692,6 +694,7 @@ try {
   await button('Remote').click()
   await button('Go to connection').click()
   console.log('PASS English narrow layout, dark mode, long titles and 125% / 200% zoom')
+  await checkHomeLayout({ w, panel, win: await app.browserWindow(w), shot })
 } finally {
   await app.close()
   profile.remove()

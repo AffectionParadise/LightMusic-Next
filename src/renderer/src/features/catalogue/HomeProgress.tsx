@@ -28,7 +28,8 @@ export function HomeProgress({ en, h, busy, act }: Props) {
     ? cn('合并笔记', 'Merge notes')
     : cn('采用进度并合并书签', 'Apply and merge')
   return (
-    <ListViewport en={en} className="hub-page scroll">
+    // 矮窗需要把回顶按钮移至侧面，给操作与说明预留独立空间。
+    <ListViewport en={en} className="hub-page hub-progress scroll" data-return-min-height={160 + 60}>
       <h3>{cn('跨设备传递进度', 'Transfer listening progress')}</h3>
       <p>
         {cn(
@@ -37,34 +38,30 @@ export function HomeProgress({ en, h, busy, act }: Props) {
         )}
       </p>
       <div className="hub-transfer">
-        <button
-          aria-label={cn('导出进度', 'Export progress')}
-          disabled={busy}
-          onClick={() => void act('export')}
-        >
-          <Icon name="syncExport" />
-          <b>{cn('导出进度', 'Export progress')}</b>
-          <span>
+        <div>
+          <button aria-describedby="home-export-hint" disabled={busy} onClick={() => void act('export')}>
+            <Icon name="syncExport" />
+            <b>{cn('导出进度', 'Export progress')}</b>
+          </button>
+          <span id="home-export-hint">
             {cn(
               '将播放进度和书签文字保存为文件，请妥善保管。',
               'Save progress and bookmark text to a file. Keep it private.'
             )}
           </span>
-        </button>
-        <button
-          aria-label={cn('预览导入', 'Preview import')}
-          disabled={busy}
-          onClick={() => void act('preview')}
-        >
-          <FileInput />
-          <b>{cn('预览导入', 'Preview import')}</b>
-          <span>
+        </div>
+        <div>
+          <button aria-describedby="home-preview-hint" disabled={busy} onClick={() => void act('preview')}>
+            <FileInput />
+            <b>{cn('预览导入', 'Preview import')}</b>
+          </button>
+          <span id="home-preview-hint">
             {cn(
               '轻音进度、Folia 时刻或音乐笔记 v1/v2。JSON 最多 4 MiB、20,000 首。仅合并能在曲库中唯一匹配的歌曲。',
               'LightMusic progress, Folia moments or music-notes v1/v2. JSON up to 4 MiB and 20,000 songs. Only unique library matches can be merged.'
             )}
           </span>
-        </button>
+        </div>
       </div>
       <div className="hub-bar">
         <p className="hub-copy">
