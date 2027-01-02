@@ -19,13 +19,16 @@ import { delayFirstSignal, installPaintDelay, simulateBusySignal, verifyPaintDel
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
 import { glassTestCover, observeGlassCover, verifyGlassCover } from '../helpers/folium-cover.mjs'
+import { watchExclusiveSink, watchTapDelivery } from '../helpers/folium-output.mjs'
 
 const args = process.argv.slice(2)
 const files = args.filter(name => !name.startsWith('--'))
 const full = files.length === 2
 const load = args.includes('--load')
 const exclusive = args.includes('--exclusive')
+const endpoint = args.includes('--endpoint')
 const actionsOnly = args.includes('--actions-only')
+if (endpoint) assert.ok(exclusive && !actionsOnly, '端点周期诊断需要真实独占整曲')
 if (actionsOnly) assert.ok(full, '单独复测交互仍需两首本地歌曲')
 if (exclusive) assert.ok(full && process.platform === 'win32', '独占验收需要 Windows 和两首本地歌曲')
 assert.ok(full || files.length === 0 && !load)
@@ -38,7 +41,7 @@ const skew = args.includes('--stall-skew')
 const extended = args.includes('--stall-long')
 const busy = args.includes('--stall-busy')
 const stall = skew || extended || busy || args.includes('--stall')
-const trace = args.find(arg => ['--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
+const trace = args.find(arg => ['--trace-stage', '--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
@@ -96,6 +99,10 @@ try {
   const errors = []
   w.on('pageerror', error => errors.push(error.message))
   await w.addInitScript(observeFolium)
+  if (endpoint) {
+    await app.evaluate(watchExclusiveSink)
+    await w.addInitScript(watchTapDelivery)
+  }
   if (stall) await w.addInitScript(installPaintDelay)
   if (mod) {
     const probes = stall ? [installPaintDelay, observeEmbeddedDraws] : [observeEmbeddedDraws]
@@ -173,6 +180,11 @@ try {
     const previous = (await counters())?.nonzero ?? 0
     const pcm = await until(counters, p => p?.nonzero >= previous + 3)
     assert.equal(pcm.invalid, 0)
+    if (endpoint && label === 'start') {
+      const sinks = await app.evaluate(() => globalThis.foliumOutputs)
+      console.log('warmup', JSON.stringify(sinks))
+      assert.ok(sinks.some(sink => sink.writes && sink.period), '独占插件未提供周期诊断')
+    }
     const { outputOpenings, outputReopens, outputHandoff } = JSON.parse(await send({ type: 'streamMetrics' }))
     assert.ok(outputOpenings > 0 && outputReopens.every(({ reason }) =>
       !['timeout', 'failure', 'backpressure', 'missing'].includes(reason)))
@@ -252,7 +264,12 @@ try {
       if (clock.spectrumFrameId) ids.push(clock.session + '/' + clock.spectrumFrameId)
     })
   }, exclusive && !actionsOnly && !!mod)
-  for (const frame of [main, studio]) await frame.evaluate(() => window.starTrace.reset())
+  if (endpoint) {
+    await w.evaluate(() => { window.foliumTap = {} })
+    await app.evaluate(() => { globalThis.foliumOutputs.length = 0 })
+  }
+  for (const [index, frame] of [main, studio].entries())
+    await frame.evaluate(side => window.starTrace.reset(side), trace === '--trace-stage' ? index : undefined)
   await w.evaluate(() => window.foliumTrace.reset())
   if (full && !actionsOnly) await w.evaluate(watchFoliumClocks)
   const start = usage()
@@ -268,7 +285,7 @@ try {
     const ended = () => w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
       { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
     let initial
-    if (trace === '--trace-start' || trace === '--trace-whole' || trace === '--trace-stall') {
+    if (trace === '--trace-start' || trace === '--trace-whole' || trace === '--trace-stall' || trace === '--trace-stage') {
       const armed = Promise.withResolvers()
       const [recording, route] = await Promise.all([
         captureCompositor(w, duration, trace, armed.resolve),
@@ -290,6 +307,12 @@ try {
       console.log('whole', JSON.stringify(last))
       const pcm = last[initial.token]
       wholeToken = initial.token
+      if (endpoint) {
+        const tap = await w.evaluate(token => window.foliumTap[token], wholeToken)
+        const sinks = await app.evaluate(() => globalThis.foliumOutputs)
+        console.log('endpoint', JSON.stringify({ tap, sinks }))
+        assert.ok(tap?.count && sinks.some(sink => sink.period && sink.writes), '未观测到采集端口或独占写入周期')
+      }
       assert.ok(!pcm.invalid && pcm.blocks * 512 / pcm.rate >= duration - 1)
       assert.ok(pcm.nonzero > initial.nonzero)
     }

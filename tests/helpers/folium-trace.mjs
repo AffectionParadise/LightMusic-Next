@@ -35,7 +35,7 @@ export function watchFoliumClocks() {
 export function compareFoliumStalls(draws, arrivals) {
   const rows = []
   for (const [side, draw] of draws.entries()) {
-    for (const key of ['tickStalls', 'stalls', 'packetStalls']) {
+    for (const key of ['tickStalls', 'stalls', 'packetStalls', 'packetDelays']) {
       for (const { at, gap } of draw[key] ?? []) {
         rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
           blocks: 0, max: 0, overlapMs: 0 })
@@ -138,8 +138,8 @@ function postMessageStats(queued, handled) {
 }
 
 // 主帧事件可能同时包含流标记和完整事件，后者才有可比较的持续时间。只统计与目标区间相交的部分。
-export function summarizeTrace(events, gapMs) {
-  const marker = events.find(e => e.name === 'lm-folium-stop')
+export function summarizeTrace(events, gapMs, side) {
+  const marker = events.find(e => e.name === (side === undefined ? 'lm-folium-stop' : 'lm-folium-draw-' + side))
   assert.ok(marker, '缺少目标窗口的停止标记')
   const span = Math.round(gapMs * 1000)
   const end = marker.ts
@@ -220,7 +220,8 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
   // 持续停绘诊断留到出现跨过频谱有效期的窗口空档才收回追踪，避免先被较短的抖动用掉。
   // 只改变封存追踪的时机。画布和频谱仍按原时限统计与验收。
   const stall = mode === '--trace-stall'
-  const whole = mode === '--trace-whole' || stall
+  const stage = mode === '--trace-stage'
+  const whole = mode === '--trace-whole' || stall || stage
   const seconds = startup ? 12 : focus ? 4 : 50
   const start = startup ? 0 : Math.min(focus ? 110 : early ? 50 : late ? 140 : 90, Math.max(0, duration - seconds - 5))
   // 整曲诊断只保留滚动缓冲。结束事件或首次超过所选阈值的间隔到达后立即封存，沿用播放时限。
@@ -238,7 +239,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
     })
     let sample
     try {
-      const observation = page.evaluate(({ ms, threshold, until, startup, whole }) => new Promise(resolve => {
+      const observation = page.evaluate(({ ms, threshold, until, startup, whole, stage }) => new Promise(resolve => {
         const first = performance.now()
         let last = startup ? first : undefined, raf, max = 0, previous = first, slowestTimer = 0, lastStamp, slowest
         const pulse = setInterval(() => {
@@ -247,14 +248,21 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
           previous = now
         }, 25)
         const timer = setTimeout(() => finish(false), ms)
-        function finish(triggered) {
+        function draw({ data }) {
+          if ((data?.foliumDraw === 0 || data?.foliumDraw === 1) && Number.isFinite(data.at) &&
+              Number.isFinite(data.gap) && data.gap > threshold) finish(true, data)
+        }
+        if (stage) window.addEventListener('message', draw)
+        function finish(triggered, hit) {
           const now = performance.now()
+          if (stage) window.removeEventListener('message', draw)
           performance.mark('lm-folium-stop')
           cancelAnimationFrame(raf)
           clearInterval(pulse)
           clearTimeout(timer)
-          const span = triggered ? now - last : Math.min(until ? 1500 : 1000, now - first)
-          resolve({ triggered, threshold, at: Math.round(performance.timeOrigin + now - span), span, max, slowest,
+          const span = hit ? hit.gap : triggered ? now - last : Math.min(until ? 1500 : 1000, now - first)
+          resolve({ triggered, threshold, at: Math.round(hit?.at ?? performance.timeOrigin + now - span), span, max, slowest,
+            side: hit?.foliumDraw, notifyMs: hit ? performance.timeOrigin + now - hit.at - span : undefined,
             timerMax: Math.max(slowestTimer, now - previous), timerAge: now - previous,
             hidden: document.hidden, mediaTime: window.foliumTrace.lastTime })
         }
@@ -266,7 +274,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
             slowest = { stampGap: lastStamp === undefined ? null : stamp - lastStamp, callbackAge: now - stamp,
               timerAge: now - previous, mediaTime: window.foliumTrace.lastTime }
           }
-          if (now - last > threshold) return finish(true)
+          if (!stage && now - last > threshold) return finish(true)
           if (whole && window.foliumTrace.ended.length) return finish(false)
           if (until && window.foliumTrace.lastTime >= until) return finish(false)
           last = now
@@ -274,8 +282,8 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
           raf = requestAnimationFrame(next)
         }
         raf = requestAnimationFrame(next)
-      }), { ms: length, threshold: focus || startup ? 32 : stall ? 350 : 100,
-        until: focus ? start + 3 : 0, startup: startup || whole, whole })
+      }), { ms: length, threshold: focus || startup ? 32 : stall ? 350 : stage ? 150 : 100,
+        until: focus ? start + 3 : 0, startup: startup || whole, whole, stage })
       armed?.()
       sample = await observation
     } finally {
@@ -292,7 +300,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
           if (eof) break
         }
         const { traceEvents } = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-        return { ...sample, dataLossOccurred, ...summarizeTrace(traceEvents, sample.span) }
+        return { ...sample, dataLossOccurred, ...summarizeTrace(traceEvents, sample.span, sample.side) }
       } finally {
         await cdp.send('IO.close', { handle: stream })
         await cdp.detach()

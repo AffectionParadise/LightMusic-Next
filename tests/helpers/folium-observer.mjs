@@ -249,8 +249,10 @@ export function observeEmbeddedDraws() {
   let lastTick, maxTickGap, beforeDraw, canvas, redraws, wrongTime, fullRedraws, deferred
   let peakAge, signals, expired, gpuChecks, gpuBusy
   const packetStalls = []
+  const packetDelays = []
   const tickStalls = []
   const stalls = []
+  let traceSide
   const changes = []
   const gaps = []
   // 传送门整曲前半段可能已出现十余次百毫秒抖动。保留最长的十二段并维持发生顺序，
@@ -269,7 +271,7 @@ export function observeEmbeddedDraws() {
     lastTick = beforeDraw = deferred = undefined
     songTick = resumedPosition = undefined
     tickStalls.length = maxTickGap = redraws = wrongTime = fullRedraws = 0
-    packetStalls.length = peakAge = signals = expired = 0
+    packetDelays.length = packetStalls.length = peakAge = signals = expired = 0
     gpuChecks = gpuBusy = 0
     stalls.length = changes.length = gaps.length = calls = ticks = packets = audible = maxPacketGap = 0
     keywords = spectra = inits = 0
@@ -326,8 +328,10 @@ export function observeEmbeddedDraws() {
           age, sent: signal?.sent, issuedAt: signal?.issuedAt, playing, hidden: document.hidden
         })
       }
-      if (now - lastPacket >= 350)
-        recordStall(packetStalls, { at: Math.round(performance.timeOrigin + lastPacket), gap: Math.round(now - lastPacket),
+      // 端口短时迟到和跨过频谱有效期分开保留，避免一次长测中前者掩盖后者。
+      if (now - lastPacket > 100)
+        recordStall(now - lastPacket >= 350 ? packetStalls : packetDelays, {
+          at: Math.round(performance.timeOrigin + lastPacket), gap: Math.round(now - lastPacket),
           age, signals, hidden: document.hidden })
       if (lastPacket !== undefined) maxPacketGap = Math.max(maxPacketGap, now - lastPacket)
       lastPacket = now
@@ -402,6 +406,12 @@ export function observeEmbeddedDraws() {
         // 两侧可能先后就绪。以新歌收到自己的时钟及非零频谱之后真正绘制的帧为准，不能沿用旧歌位置。
         if (song && playing && audible && gaps.length && Number.isFinite(songTick) && songTick >= 0 && songTick < 2)
           resumedPosition ??= songTick
+        // 由真实的 WebGL 绘制边界标记卡顿，父窗口仍有动画回调时也能封存对应的追踪。
+        if (traceSide !== undefined && now - last > 150) {
+          performance.mark('lm-folium-draw-' + traceSide)
+          window.top.postMessage({ foliumDraw: traceSide, at: performance.timeOrigin + last, gap: now - last }, '*')
+          traceSide = undefined
+        }
         if (now - last > 100) recordStall(stalls, {
           at: Math.round(performance.timeOrigin + last), gap: Math.round(now - last),
           timeline: Math.round(current - tick), time: Math.round(time * 1000)
@@ -416,8 +426,9 @@ export function observeEmbeddedDraws() {
     }
   }
   window.starTrace = {
-    reset() {
+    reset(side) {
       reset()
+      traceSide = side
       // 捕获阶段先记下绘制次数，舞台就绪后在其消息处理器后检查同一条消息。
       // 子文档的加载事件与舞台就绪没有固定顺序。重复测量复用同一个处理器。
       window.addEventListener('message', afterDraw)
@@ -438,7 +449,7 @@ export function observeEmbeddedDraws() {
         keywords, spectra, inits, changes: changes.slice(), stalls: stalls.slice(), firstSongDraw,
         resumedPosition, songIndex: ['舞台测试 0', '舞台测试 1'].indexOf(song),
         maxTickGap: round(maxTickGap), tickStalls: tickStalls.slice(), redraws, wrongTime, fullRedraws,
-        signals, expired, peakAge, gpuChecks, gpuBusy, packetStalls: packetStalls.slice(),
+        signals, expired, peakAge, gpuChecks, gpuBusy, packetStalls: packetStalls.slice(), packetDelays: packetDelays.slice(),
         width: innerWidth, height: innerHeight, maxPacketGap: round(maxPacketGap),
         fps: round(1000 * gaps.length / (performance.now() - start)),
         p50: p(0.5), p95: p(0.95), p99: p(0.99), max: p(1),

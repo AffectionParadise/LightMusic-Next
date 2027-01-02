@@ -72,7 +72,9 @@ it.each([
   { mode: '--trace-whole', threshold: 100, gap: 315 },
   { mode: '--trace-whole', threshold: 100, gap: 30 },
   { mode: '--trace-stall', threshold: 350, gap: 854 },
-  { mode: '--trace-stall', threshold: 350, gap: 350 }
+  { mode: '--trace-stall', threshold: 350, gap: 350 },
+  { mode: '--trace-stage', threshold: 150, gap: 267 },
+  { mode: '--trace-stage', threshold: 150, gap: 150 }
 ])('整曲追踪 $mode 在 $gap 毫秒间隔后按阈值或自然结束封存', async ({ mode, threshold, gap }) => {
   const triggered = gap > threshold
   let complete!: (event: unknown) => void
@@ -81,18 +83,27 @@ it.each([
     send: async (name: string) => {
       if (name === 'Tracing.end') complete({ stream: 'sample', dataLossOccurred: true })
       if (name === 'IO.read') return {
-        eof: true, data: JSON.stringify({ traceEvents: [{ pid: 1, tid: 1, name: 'lm-folium-stop', ts: 1500000 }] })
+        eof: true, data: JSON.stringify({ traceEvents: [
+          { pid: 1, tid: 1, name: 'lm-folium-stop', ts: 1500000 },
+          { pid: 2, tid: 2, name: 'lm-folium-draw-0', ts: 1470000 },
+          { pid: 2, tid: 2, name: 'FireAnimationFrame', ph: 'X', ts: 1300000, dur: 4800 }
+        ] })
       }
     },
     detach() {}
   }
   let now = 0, marks = 0
   let step!: (stamp: number) => void
+  let draw: ((event: object) => void) | undefined
   const foliumTrace = { ended: [] as number[], lastTime: 0 }
   const page = {
     context: () => ({ newCDPSession: () => cdp }),
     evaluate: (fn: () => void, options: object) => runInNewContext('(' + fn.toString() + ')(options)', {
-      options, window: { foliumTrace }, document: { hidden: false },
+      options, window: {
+        foliumTrace,
+        addEventListener(_: string, fn: typeof draw) { draw = fn },
+        removeEventListener(_: string, fn: typeof draw) { if (draw === fn) draw = undefined }
+      }, document: { hidden: false },
       performance: { now: () => now, timeOrigin: 1000, mark() { marks++ } },
       requestAnimationFrame(callback: typeof step) { step = callback }, cancelAnimationFrame() {},
       setTimeout(_: () => void, ms: number) { expect(ms).toBe(211000) },
@@ -105,11 +116,23 @@ it.each([
     now = 1200 + gap
     if (!triggered) foliumTrace.ended.push(193)
     step(now - 2)
+    if (mode === '--trace-stage' && triggered) {
+      expect(marks).toBe(0)
+      now += 30
+      draw?.({ data: { foliumDraw: 2, gap, at: 2200 } })
+      draw?.({ data: { foliumDraw: 1, gap: 150, at: 2200 } })
+      expect(marks).toBe(0)
+      draw?.({ data: { foliumDraw: 0, gap, at: 2200 } })
+    }
   })
   expect(marks).toBe(1)
-  expect(await read()).toMatchObject({
+  expect(draw).toBeUndefined()
+  const result = await read()
+  expect(result).toMatchObject({
     triggered, threshold, spanMs: triggered ? gap : 1000, at: triggered ? 2200 : now, dataLossOccurred: true
   })
+  if (mode === '--trace-stage' && triggered)
+    expect(result).toMatchObject({ side: 0, notifyMs: 30, phases: { animation: { maxMs: 4.8 } } })
 })
 
 it('整曲同时记录媒体、音频图和实际经过时间，预热轨和缓冲恢复不重置起点', () => {
@@ -240,8 +263,35 @@ it('补绘包排队超过有效期时单独统计抵达间隔和包龄，重新�
     signals: 18, expired: 1, peakAge: 1641, maxPacketGap: 1761,
     packetStalls: [{ at: 2540, gap: 1761, age: 1641, signals: 18, hidden: false }]
   })
+  expect(trace.finish().packetDelays.map((item: { gap: number }) => item.gap)).toEqual(Array(12).fill(120))
   trace.reset()
-  expect(trace.finish()).toMatchObject({ signals: 0, expired: 0, peakAge: 0, packetStalls: [] })
+  expect(trace.finish()).toMatchObject({ signals: 0, expired: 0, peakAge: 0, packetStalls: [], packetDelays: [] })
+})
+
+it('舞台只在首次真实绘制空档超过 150 毫秒时发出追踪标记，重置可解除诊断', () => {
+  class Context { drawArrays() {} }
+  const gl = new Context()
+  let now = 0
+  const marks: string[] = [], messages: object[] = []
+  const page = { top: { postMessage(data: object) { messages.push(data) } }, addEventListener() {} }
+  runInNewContext('(' + observeEmbeddedDraws.toString() + ')()', {
+    location: { href: 'about:srcdoc' }, window: page, WebGL2RenderingContext: Context,
+    document: { timeline: { get currentTime() { return now } } },
+    performance: { now: () => now, timeOrigin: 500, mark: (name: string) => marks.push(name) }
+  })
+  const trace = Reflect.get(page, 'starTrace')
+  trace.reset(0)
+  for (const step of [0, 150, 267, 400]) {
+    now += step
+    gl.drawArrays()
+    gl.drawArrays()
+  }
+  trace.reset()
+  gl.drawArrays()
+  now += 350
+  gl.drawArrays()
+  expect(marks).toEqual(['lm-folium-draw-0'])
+  expect(messages).toEqual([{ foliumDraw: 0, gap: 267, at: 650 }])
 })
 
 it('整曲超过十二次长帧后，后半段更长的时钟、绘制和频谱空档仍可与 PCM 对齐', () => {
