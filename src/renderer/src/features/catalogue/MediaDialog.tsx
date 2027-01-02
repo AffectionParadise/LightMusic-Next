@@ -42,7 +42,8 @@ export function useMediaTask(en: boolean, busy = false) {
       if (message) setError(message)
       else done?.()
     } catch {
-      setError(en ? 'Could not complete the request. Try again.' : '操作未完成，请重试。')
+      // 取消既可能返回错误文本，也可能令原调用拒绝，两条路径都不能重新弹出错误。
+      if (!cancelled.current) setError(en ? 'Could not complete the request. Try again.' : '操作未完成，请重试。')
     } finally {
       running.current = false
       setPending('')

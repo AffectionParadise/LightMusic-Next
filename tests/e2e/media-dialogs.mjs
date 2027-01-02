@@ -36,6 +36,7 @@ const app = await electron.launch({
 })
 try {
   const w = await app.firstWindow()
+  const win = await app.browserWindow(w)
   w.setDefaultTimeout(6000)
   await w.waitForSelector('main')
   const progress = join(profile.path, 'progress.json')
@@ -211,15 +212,12 @@ try {
       mkdirSync(process.env.LIGHTMUSIC_DIALOG_SHOTS, { recursive: true })
       const path = join(process.env.LIGHTMUSIC_DIALOG_SHOTS, name + '.png')
       // 非默认缩放下直接按页面坐标裁切会漏掉右侧的关闭键和窗口下缘。
-      if (['long-title', 'home-zoom', 'home-key-zoom', 'home-key-200', 'home-min-200'].includes(name)) {
-        const data = await app.evaluate(async ({ BrowserWindow }) => {
-          const win = BrowserWindow.getAllWindows().find((win) =>
-            win.webContents.getURL().includes('index.html')
-          )
-          return (await win.webContents.capturePage()).toPNG().toString('base64')
-        })
-        writeFileSync(path, Buffer.from(data, 'base64'))
-      } else await panel.screenshot({ path })
+      const data = await win.evaluate(async ({ webContents }) => {
+        if (webContents.getZoomFactor() === 1) return null
+        return (await webContents.capturePage()).toPNG().toString('base64')
+      })
+      if (data) writeFileSync(path, Buffer.from(data, 'base64'))
+      else await panel.screenshot({ path })
     }
     const clipped = await panel.evaluate((root) =>
       [
@@ -315,6 +313,24 @@ try {
   await button('取消').click()
   await panel.getByRole('status').waitFor({ state: 'detached' })
   assert.equal((await state()).podcasts.feeds.length, 0)
+  // 已取消的操作仍可能晚于取消命令拒绝，此时不应再显示失败提示或抢走焦点。
+  await win.evaluate(({ webContents }) => {
+    const ipc = webContents.ipc
+    ipc.handleOnce('command', (_event, command) => {
+      if (command.type !== 'podcast' || command.action !== 'add') throw Error('未进入订阅')
+      return new Promise((_resolve, reject) => {
+        ipc.handleOnce('command', (_event, cancel) => {
+          if (cancel.type !== 'podcast' || cancel.action !== 'cancel') throw Error('未进入取消')
+          reject(Error('订阅请求已取消'))
+        })
+      })
+    })
+  })
+  await address.fill('https://radio.test/cancelled')
+  await button('订阅').click()
+  await button('取消').click()
+  await panel.getByRole('status').waitFor({ state: 'detached' })
+  assert.equal(await panel.getByRole('alert').count(), 0, '已取消的请求不得再次报告失败')
   for (const i of [0, 1, 2, 3]) {
     await button('添加订阅').click()
     await address.fill('https://radio.test/' + i)
@@ -584,10 +600,7 @@ try {
       patch: { language: 'en', theme: 'default', appearanceMode: 'dark', reduce: true }
     })
   )
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('index.html'))
-    win.setSize(710, 540)
-  })
+  await win.evaluate(main => main.setSize(710, 540))
   await open('Home library', 'Main menu')
   await shot('home-small')
   await checkPrimary('Connect')
@@ -599,10 +612,9 @@ try {
   await connectionHeight()
   // 保留最长的英文类型名，检查换行断点两侧及返回原尺寸时的真实点击空间。
   const resizeHeader = async width => {
-    const contentWidth = await app.evaluate(({ BrowserWindow }, width) => {
-      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'))
-      win.setSize(width, 540)
-      return win.getContentSize()[0]
+    const contentWidth = await win.evaluate((main, width) => {
+      main.setSize(width, 540)
+      return main.getContentSize()[0]
     }, width)
     // 分数缩放下系统外框包含不可见的调整区，页面视口与原生内容区才使用同一边界。
     assert.ok(Math.abs(contentWidth - width) < 4, [width, contentWidth].join(' / '))
@@ -624,11 +636,7 @@ try {
   await button('Add feed').click()
   await shot('podcast-small')
   await checkPrimary('Subscribe')
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()
-      .find((win) => win.webContents.getURL().includes('index.html'))
-      .webContents.setZoomFactor(1.25)
-  })
+  await win.evaluate(main => main.webContents.setZoomFactor(1.25))
   await address.fill('https://radio.test/4')
   await button('Subscribe').click()
   await panel.getByLabel('Find episodes').waitFor()
@@ -664,10 +672,9 @@ try {
   assert.ok(await button('Connect').evaluate(
     (el) => el.getBoundingClientRect().bottom <= el.closest('.hub-intro').getBoundingClientRect().bottom
   ))
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('index.html'))
-    win.setSize(900, 680)
-    win.webContents.setZoomFactor(2)
+  await win.evaluate(main => {
+    main.setSize(900, 680)
+    main.webContents.setZoomFactor(2)
   })
   await w.waitForFunction(() => innerWidth <= 455)
   await shot('home-key-200')
@@ -684,17 +691,14 @@ try {
   await button('Remote').click()
   await button('Go to connection').click()
   await button('Connect').scrollIntoViewIfNeeded()
-  await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'))
-    win.setSize(690, 490)
-  })
+  await win.evaluate(main => main.setSize(690, 490))
   await w.waitForFunction(() => innerWidth <= 348 && innerHeight <= 248)
   await focusConnect()
   await shot('home-min-200')
   await button('Remote').click()
   await button('Go to connection').click()
   console.log('PASS English narrow layout, dark mode, long titles and 125% / 200% zoom')
-  await checkHomeLayout({ w, panel, win: await app.browserWindow(w), shot })
+  await checkHomeLayout({ w, panel, win, shot })
 } finally {
   await app.close()
   profile.remove()
