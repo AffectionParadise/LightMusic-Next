@@ -1,16 +1,27 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, type RefObject } from 'react'
 
-export function useRecentSearches(hasHistory: boolean) {
+export function useRecentSearches(hasResults: boolean, hasHistory: boolean, input: RefObject<HTMLInputElement | null>) {
   const [recent, showRecent] = useState(false)
   const historyButton = useRef<HTMLButtonElement>(null)
-  const showHistory = hasHistory && recent
+  const showHistory = hasResults && hasHistory && recent
+  useLayoutEffect(() => {
+    if (hasHistory) return
+    showRecent(false)
+    // 确认后历史入口和列表会一起退场。只接回本页历史区仍持有的焦点。
+    const field = input.current
+    const active = document.activeElement
+    if (active?.closest('.history-block, .lookup-history') && field?.closest('.search-page')?.contains(active))
+      field.focus()
+  }, [hasHistory, input])
   useEffect(() => {
     if (!showHistory) return
     function dismiss(e: Event) {
-      if (!(e.target as Element).closest('.lookup-recent, .lookup-history, .lookup-chip-menu')) showRecent(false)
+      // 清空确认框临时接管焦点，取消时原列表应保留滚动位置和触发按钮。
+      if (e.target instanceof Element && !e.target.closest('.lookup-recent, .lookup-history, .lookup-chip-menu, dialog.decision[open]'))
+        showRecent(false)
     }
     function escape(e: KeyboardEvent) {
-      if (!(e.target instanceof Element) || !e.target.closest('.lookup-history, .lookup-recent')) return
+      if (e.isComposing || !(e.target instanceof Element) || !e.target.closest('.lookup-history, .lookup-recent')) return
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault()
         const items = Array.from(

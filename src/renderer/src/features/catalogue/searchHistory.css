@@ -78,6 +78,15 @@
   grid-area: 1 / 1;
   place-self: center;
 }
+/* 图标交接时继续把滚轮交给列表，退场中的按钮仍由 inert 禁用。 */
+.history-chips[data-return-space] + .list-return {
+  pointer-events: auto;
+}
+/* 退场和反向中断都在原图标中心交接，沿用相同的淡入淡出曲线。 */
+.history-block > .list-return > .reveal-overlay {
+  translate: none;
+  transition-property: opacity;
+}
 .history-symbol {
   color: var(--accent);
   pointer-events: none;
@@ -128,7 +137,12 @@
   --keyword-height: 36px;
   --keyword-gap: 8px;
   gap: var(--keyword-gap);
+  align-content: start;
   overflow-y: auto;
+  /* 删除一条后即使滚动条消失，删除键和换行位置也不横移。 */
+  scrollbar-gutter: stable;
+  /* 给吸附起点留出亚像素余量，避免分数缩放后滚到零又向下吸附一个设备像素。 */
+  scroll-padding-block-start: .25px;
   scroll-snap-type: y proximity;
 }
 @media (max-height: 300px) {
@@ -245,9 +259,9 @@
   overscroll-behavior: contain;
   /* 分数缩放下也保留完整底行。 */
   --step: calc(var(--keyword-height) + var(--keyword-gap));
-  max-height: calc(
-    round(down, clamp(2 * var(--step), 100vh - 366px, 7 * var(--step)), var(--step)) - var(--keyword-gap)
-  );
+  --preferred: clamp(2 * var(--step), 100vh - 366px, 7 * var(--step));
+  --fit: min(var(--rows-height, 100vh) + var(--keyword-gap), var(--preferred));
+  max-height: calc(round(down, max(var(--step), var(--fit)), var(--step)) - var(--keyword-gap));
 }
 .lookup-recent .lookup-chip {
   max-width: 100%;

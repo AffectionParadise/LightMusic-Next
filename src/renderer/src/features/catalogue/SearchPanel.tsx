@@ -116,7 +116,7 @@ export function SearchPanel({
   const resolvedId = byId && inputTerm && (link || inputTerm.length <= 200) ? validTarget(kind, inputTerm, source) : undefined
   const direct = kind === 'programSearch' && /^id:/i.test(inputTerm)
   const history = music ? s.searches : s.catalogSearches[kind] || []
-  const { showHistory, showRecent, historyButton } = useRecentSearches(hasResults && !!history.length)
+  const { showHistory, showRecent, historyButton } = useRecentSearches(hasResults, history.length > 0, input)
   useEffect(() => {
     showRecent(false)
     setProblem('')

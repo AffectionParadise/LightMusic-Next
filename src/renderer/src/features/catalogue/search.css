@@ -171,10 +171,18 @@
     gap: 6px;
   }
   .lookup-recent {
+    --history-gap: 2px;
+    --menu-height: calc(var(--search-room) - 10px);
+    --menu-pad: 4px;
     top: 0;
-    row-gap: 2px;
-    max-height: calc(var(--search-room) - 10px);
-    padding: 5px;
+    row-gap: var(--history-gap);
+    max-height: var(--menu-height);
+    padding: var(--menu-pad) 5px;
+  }
+  .lookup-recent .history-chips {
+    /* 扣除标题、间距和两侧边框。差几像素时收紧两行，仍放不下就只显示一整行。 */
+    --rows-height: calc(var(--menu-height) - (var(--menu-pad) + 1px) * 2 - var(--return-size, 40px) - var(--history-gap));
+    --keyword-height: clamp(36px, (var(--rows-height) - var(--keyword-gap)) / 2, 38px);
   }
   .lookup-recent .search-caption {
     margin: 0;

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { listChecks } from '../helpers/list-return.mjs'
+import { checkHistoryActions } from '../helpers/search-history.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
 using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-return-'))
@@ -83,6 +84,7 @@ try {
   await check(recent, { size: 40, keyboard: true })
   await resize(1024, 692)
   await frame()
+  await checkHistoryActions(w, win, false)
 
   await open('style')
   const style = '.style .dialog > .body'

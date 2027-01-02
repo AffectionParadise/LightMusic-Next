@@ -55,7 +55,9 @@ export function ListViewport<T extends Tag = 'div'>({
       let end = list.scrollHeight - list.clientHeight
       // 只有长列表需要末行下的停靠区，判断长度时排除该区域，避免筛选后残留空白。
       const hasSpace = list.hasAttribute('data-return-space')
-      const needsSpace = scrollable && distance > 0 && end - (hasSpace ? clearance : 0) >= distance
+      // 标题内的按钮不遮挡内容。只剩一行可滚动时，触底仍能回顶，留出分数缩放的取整误差。
+      const trigger = inHeader && end >= 40 ? Math.min(distance, end - 1) : distance
+      const needsSpace = scrollable && trigger > 0 && end - (hasSpace ? clearance : 0) >= trigger
       if (needsSpace !== hasSpace) {
         list.toggleAttribute('data-return-space', needsSpace)
         const atEnd = end > 0 && y >= end - 1
@@ -65,7 +67,7 @@ export function ListViewport<T extends Tag = 'div'>({
       }
       // 使用不同阈值，避免小幅反向滚动时控件闪烁。
       const returning = animation && !animation.signal.aborted
-      const threshold = returning ? 40 : distance * (shown.current ? 0.55 : 1)
+      const threshold = returning ? 40 : trigger * (shown.current ? 0.55 : 1)
       const next = needsSpace && fits && y >= threshold
       if (next !== shown.current) {
         if (!next && host.contains(document.activeElement)) list.focus({ preventScroll: true })

@@ -2,6 +2,7 @@
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
 import { checkRecentSearches, checkReturnGeometry } from '../helpers/list-return.mjs'
+import { checkHistoryActions } from '../helpers/search-history.mjs'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -434,6 +435,7 @@ try {
   await checkRecentSearches(w, win)
   await w.keyboard.press('Escape')
   await w.locator('.lookup-history:focus').waitFor()
+  await checkHistoryActions(w, win, true)
   await w.getByRole('button', { name: '设置', exact: true }).first().click()
   const field = w.locator('.pref-search input')
   await field.fill('播放')

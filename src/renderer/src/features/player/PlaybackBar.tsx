@@ -275,6 +275,8 @@ export function PlaybackBar({
       cancelAnimationFrame(frame)
       const active = document.activeElement
       if (mode !== 'full' || !active?.matches(':focus-visible') || !active.closest('.library, .cover-browser')) return
+      // 自行跟踪可见焦点的区域已处理换行，避免再把用户主动滚走的旧焦点拉回视口。
+      if (active.closest('[data-resize-focus="local"]')) return
       const reveal = () => {
         if (document.activeElement !== active) return
         const target = active.ariaActiveDescendantElement ?? active
