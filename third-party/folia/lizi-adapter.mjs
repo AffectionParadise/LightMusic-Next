@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {prepareRiverBank} from './lizi-river.mjs';
 import {adaptGlassCover, adaptGlassStage} from './lizi-glass.mjs';
+import {adaptPortalStage} from './lizi-portal.mjs';
 import {adaptRedraw} from './lizi-redraw.mjs';
 
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
@@ -572,6 +573,7 @@ export function adaptLiziStage(id, code, replace) {
         return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
     html = adaptRedraw(id, html, replace);
     if (id === 'lizi-581-spatial-glass') html = adaptGlassStage(html, replace);
+    if (id === 'lizi-614-portal') html = adaptPortalStage(html, replace);
     if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';
     if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);
     // 这些可选接口属于独立 LIZI 服务器，离线播放器沿用舞台内置分词和壁纸回退。

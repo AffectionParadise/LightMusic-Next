@@ -599,6 +599,7 @@ export function foliaCachePath() {
     join(vendor, 'inventory.mjs'),
     join(vendor, 'lizi-adapter.mjs'),
     join(vendor, 'lizi-glass.mjs'),
+    join(vendor, 'lizi-portal.mjs'),
     join(vendor, 'lizi-redraw.mjs'),
     join(vendor, 'lizi-river.mjs'),
     join(root, 'LICENSE'),
