@@ -13,14 +13,32 @@ import type { Entity, State } from '../../shared/model'
 import { ask } from '../decision'
 import type { Library } from './library'
 
+type Removed<T> = { item: T; index: number }
 type Change = {
   token: number
-  tracks: { item: string; index: number }[]
-  resources: { item: Entity; index: number }[]
+  tracks: Removed<string>[]
+  resources: Removed<Entity>[]
   meta: FavoriteMeta
 }
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
 const trackSlot = (id: string) => id
+
+// 倒推每次移除前的下标。重新收藏的项已经移到开头，不能再占用原来的空位。
+function shiftUndo<T>(layers: Removed<T>[][], added: Set<string>, key: (item: T) => string) {
+  let moved: number[] = []
+  for (const layer of layers.reverse()) {
+    const before: number[] = []
+    let cursor = 0
+    for (const [i, row] of layer.entries()) {
+      // 较晚移除的项在这一层仍存在，换算位置时要跳过前面 i 个原始空位。
+      while (cursor < moved.length && moved[cursor] + i < row.index) before.push(moved[cursor++] + i)
+      if (added.has(key(row.item))) before.push(row.index)
+      else row.index += added.size - before.length
+    }
+    while (cursor < moved.length) before.push(moved[cursor++] + layer.length)
+    moved = before
+  }
+}
 
 // 被移除的记录仅由主进程保留，路径和元数据不由渲染端提供。
 export class Favorites {
@@ -104,8 +122,9 @@ export class Favorites {
     const meta = { ...this.s.favoriteMeta }
     const at = Date.now()
     for (const id of added) meta[trackKey(id)] = { at }
-    if (!this.commit({ lists: this.lists([...existing, ...added]), favoriteMeta: meta })) return ''
-    if (this.changes.length) this.retireRestored(new Set(added.map(trackKey)))
+    // 整批放到旧收藏前面，同批按来源列表中首次出现的顺序保留。
+    if (!this.commit({ lists: this.lists([...added, ...existing]), favoriteMeta: meta })) return ''
+    if (this.changes.length) this.retireRestored(new Set(added.map(trackKey)), 'tracks')
     const first = trackKey(added[0])
     const title = this.name(first)
     return this.notify(
@@ -129,7 +148,7 @@ export class Favorites {
       })
     )
       return ''
-    this.retireRestored(new Set([key]))
+    if (this.changes.length) this.retireRestored(new Set([key]), 'resources')
     const message =
       item.kind === 'playlist'
         ? this.en
@@ -211,7 +230,9 @@ export class Favorites {
           : '已取消收藏 ' + count + ' 项'
     )
   }
-  private retireRestored(keys: Set<string>) {
+  private retireRestored(keys: Set<string>, kind: 'tracks' | 'resources') {
+    if (kind === 'tracks') shiftUndo(this.changes.map((change) => change.tracks), keys, trackKey)
+    else shiftUndo(this.changes.map((change) => change.resources), keys, resourceKey)
     this.changes = this.changes.filter((change) => {
       change.tracks = change.tracks.filter((r) => !keys.has(trackKey(r.item)))
       change.resources = change.resources.filter((r) => !keys.has(resourceKey(r.item)))

@@ -21,7 +21,7 @@ import { restorePreferences, update } from '../preferences/preferences'
 import { libraryPage } from '../../core/libraryPage'
 import { sourceChoice } from '../../shared/sources'
 import { resourceFavorites, backup } from '../../core/legacy'
-import { readMeta, favoriteKeys, readViews } from '../../core/favorites'
+import { readMeta, favoriteKeys, readViews, migrateFavoriteOrder } from '../../core/favorites'
 import { publicInfo } from './publicTrack'
 import { trackChanged } from '../../core/queueTransfer'
 import { dialog } from 'electron'
@@ -208,6 +208,8 @@ export class Library {
         })
         s.favoriteMeta = readMeta(save.favoriteMeta, favoriteKeys(s))
         s.favoriteViews = readViews(save.favoriteViews)
+        if (liked && save.newestFavoritesFirst !== true)
+          liked.ids = migrateFavoriteOrder(liked.ids, this.data, s.favoriteMeta, s.favoriteViews)
         this.listening.load(save.listening)
         this.historyBook.load(save.historyLog,save.historyLegacy,Array.isArray(save.historyLog)
           ? save.historyProgress

@@ -46,6 +46,7 @@ export function librarySnapshot(lib: SnapshotSource) {
     favorites: lib.s.favorites,
     favoriteMeta: readMeta(lib.s.favoriteMeta, favoriteKeys(lib.s)),
     favoriteViews: lib.s.favoriteViews,
+    newestFavoritesFirst: true,
     multiSourceFavorites: true,
     wallpaperEnabled: lib.s.wallpaperEnabled,
     desktop: lib.s.desktop,

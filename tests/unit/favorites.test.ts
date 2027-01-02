@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { empty, type Track, type Entity } from '../../src/shared/model'
 import {
   buildFavorites,
+  favoriteIds,
   favoriteKeys,
   favoritePlayable,
   orderFavorites,
@@ -14,10 +18,12 @@ import {
   restorePositions
 } from '../../src/core/favorites'
 import { Favorites } from '../../src/main/library/favorites'
+import { Library } from '../../src/main/library/library'
 import { connectDecisions, answerDecision, disconnectDecisions } from '../../src/main/decision'
 import { commandSchema } from '../../src/main/commands'
 import { ListeningLog } from '../../src/core/listening'
 import { backup, decode } from '../../src/core/legacy'
+vi.mock('electron', () => ({ dialog: {}, shell: {} }))
 const track = (id: string, title: string, video = false): Track => ({
   id,
   title,
@@ -80,7 +86,7 @@ describe('favorites', () => {
     service.setTracks(['b'], true)
     service.setTracks(['a', 'b'], true)
     expect(save).toHaveBeenCalledTimes(2)
-    expect(list().ids).toEqual(['b', 'a'])
+    expect(list().ids).toEqual(['a', 'b'])
     expect(s.favoriteMeta!['t:b'].at).toBe(old)
     expect(s.favoriteMeta!['t:a'].at).toBeGreaterThan(0)
     service.reset()
@@ -109,7 +115,7 @@ describe('favorites', () => {
     const newer = s.favoriteMeta!['t:a'].at
     expect(s.favoriteNotice?.undo).toBeUndefined()
     service.act({ type: 'favoriteUndo', id: stale })
-    expect(list().ids).toEqual(['v', 'b', 'a'])
+    expect(list().ids).toEqual(['a', 'v', 'b'])
     expect(newer).toBeGreaterThan(10)
     expect(s.favoriteMeta!['t:a'].at).toEqual(newer)
     expect(
@@ -123,6 +129,88 @@ describe('favorites', () => {
       )
     ).toEqual(['a', 'b', 'd', 'e'])
     service.reset()
+  })
+  it('prepends only new songs and videos as one ordered batch, even within the same millisecond', () => {
+    vi.useFakeTimers()
+    const { s, list, save, service } = sample()
+    s.favoriteMeta = { 't:b': { at: 123, pinned: true } }
+    for (const id of ['x', 'y', 'v2', 'v3', 'z']) s.tracks[id] = track(id, id, id.startsWith('v'))
+    const original = list().ids
+    service.setTracks(['gone', 'b', 'y', 'v3', 'y', 'a', 'x', 'v2', 'v3'])
+    expect(s.favoriteNotice?.key).toBe('t:y')
+    expect(s.favoriteMeta!['t:y'].at).toBe(s.favoriteMeta!['t:v2'].at)
+    service.setTracks(['z'])
+    expect(list().ids).toEqual(['z', 'y', 'v3', 'x', 'v2', 'v', 'a', 'b'])
+    expect(original).toEqual(['v', 'a', 'b'])
+    expect(s.favoriteMeta!['t:b']).toEqual({ at: 123, pinned: true })
+    expect(save).toHaveBeenCalledTimes(2)
+    const rows = buildFavorites(s)
+    for (const sort of ['manual', 'recent'] as const) {
+      const ids = (kind: 'song' | 'mv') =>
+        orderFavorites(rows.filter((r) => r.kind === kind), sort).map((r) => r.track!.id)
+      expect(ids('song')).toEqual(['b', 'z', 'y', 'x', 'a'])
+      expect(ids('mv')).toEqual(['v3', 'v2', 'v'])
+    }
+    service.reset()
+  })
+  it('keeps new favorites in front when undoing removals and partially re-saving a batch', async () => {
+    const { s, list, service } = sample()
+    for (const id of ['x', 'y', 'z']) s.tracks[id] = track(id, id)
+    list().ids = ['a', 'b', 'v', 'x']
+    s.favoriteMeta = { 't:a': { at: 5 }, 't:v': { at: 7 } }
+    connectDecisions(({ token }) => answerDecision(token, 'confirm'))
+    await service.remove(['t:a', 't:v', resourceKey(entity)])
+    await service.remove(['t:b'])
+    service.setTracks(['y', 'a', 'z'], true)
+    service.setEntity({ ...entity, id: 'new' }, true)
+    const undo = () => service.act({ type: 'favoriteUndo', id: s.favoriteNotice!.undo! })
+    undo()
+    expect(list().ids).toEqual(['y', 'a', 'z', 'b', 'x'])
+    undo()
+    expect(list().ids).toEqual(['y', 'a', 'z', 'b', 'v', 'x'])
+    expect(s.favorites.map((e) => e.id)).toEqual(['new', '215', '215'])
+    expect(s.favoriteMeta!['t:a'].at).toBeGreaterThan(5)
+    expect(s.favoriteMeta!['t:v'].at).toBe(7)
+    service.reset()
+  })
+  it('retains the original neighbors after re-saving an item from a more recent undo step', async () => {
+    const { s, list, service } = sample()
+    await service.remove(['t:a'])
+    await service.remove(['t:v'])
+    service.setTracks(['v'], true)
+    service.act({ type: 'favoriteUndo', id: s.favoriteNotice!.undo! })
+    expect(list().ids).toEqual(['v', 'a', 'b'])
+    service.reset()
+  })
+  it('migrates dated batches once, preserving undated rows and explicit manual order across restart', () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), 'lm-favorites-order-'))
+    const path = join(dir.path, 'library.json')
+    const ids = ['a', 'v', 'b', 'older', 'y', 'x', 'v2']
+    const source = {
+      version: 1,
+      data: Object.fromEntries(ids.map((id) => [id, track(id, id, id.startsWith('v'))])),
+      lists: [{ id: 'liked', kind: 'collection', title: '我的收藏', ids }],
+      favoriteMeta: {
+        't:older': { at: 100 },
+        't:v': { at: 120 },
+        't:y': { at: 150 },
+        't:x': { at: 150 },
+        't:v2': { at: 200 }
+      }
+    }
+    writeFileSync(path, JSON.stringify(source))
+    const lib = new Library(dir.path)
+    expect(favoriteIds(lib.s)).toEqual(['v2', 'y', 'x', 'v', 'older', 'a', 'b'])
+    expect(lib.s.favoriteMeta).toEqual(source.favoriteMeta)
+    const service = new Favorites(lib, vi.fn())
+    service.act({ type: 'favoriteOrder', items: ['x', 'a', 'b', 'y', 'older'], snapshot: favoriteIds(lib.s) })
+    expect(favoriteIds(new Library(dir.path).s)).toEqual(['v2', 'x', 'a', 'v', 'b', 'y', 'older'])
+    expect(JSON.parse(readFileSync(path, 'utf8')).newestFavoritesFirst).toBe(true)
+    service.reset()
+    writeFileSync(path, JSON.stringify({ ...source, favoriteViews: { song: 'manual' } }))
+    expect(favoriteIds(new Library(dir.path).s)).toEqual(['a', 'v2', 'b', 'older', 'y', 'x', 'v'])
+    writeFileSync(path, JSON.stringify({ ...source, newestFavoritesFirst: true }))
+    expect(favoriteIds(new Library(dir.path).s)).toEqual(ids)
   })
   it('expires undo, pauses on focus and ignores an obsolete undo token', async () => {
     vi.useFakeTimers()

@@ -46,6 +46,10 @@ export function LibraryTrackList({
     scoped, manual, chosen, picked, selected, menu, context, play, choose, showPlays,
     editList, action, available
   } = rows
+  function selectRow(e: React.MouseEvent<HTMLElement>, index: number) {
+    e.currentTarget.focus({ preventScroll: true })
+    choose(pickRows(chosen, index, anchor, e.shiftKey, e.ctrlKey || e.metaKey))
+  }
   function jotHint(id: string) {
     const note = list?.id === 'scratchpad' ? list.jotted?.[id] : undefined
     if (!note || !Number.isFinite(note.at)) return
@@ -146,14 +150,21 @@ export function LibraryTrackList({
                     openTrackMenu(i, { x: r.left + 42, y: r.top + r.height / 2, origin: e.currentTarget })
                   }
                 }}
-                onClickCapture={(e) => captureRowClick(e, keys[i])}
+                onClickCapture={(e) => {
+                  captureRowClick(e, keys[i])
+                  // 窄窗下署名链接会移到行中央。多选手势仍选行，普通点击和键盘激活保留跳转。
+                  if (e.detail && e.button === 0 && !e.altKey && (e.ctrlKey || e.metaKey || e.shiftKey) &&
+                    e.target instanceof Element && e.currentTarget.contains(e.target) && e.target.closest('button.credit')) {
+                    e.stopPropagation()
+                    selectRow(e, i)
+                  }
+                }}
                 onDoubleClick={(e) => {
                   if (isRowDoubleClick(e, keys[i])) play(i, true)
                 }}
                 onClick={(e) => {
                   if (!isRowContent(e) || selectedTextIn(e)) return
-                  e.currentTarget.focus({ preventScroll: true })
-                  choose(pickRows(chosen, i, anchor, e.shiftKey, e.ctrlKey || e.metaKey))
+                  selectRow(e, i)
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault()

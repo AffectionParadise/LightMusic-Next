@@ -277,9 +277,13 @@ export function useLibraryRows({
         'remove',
         selected.map((i) => tracks[i].i)
       )
+    // 多选记住的是点击顺序。仅收藏按当前筛选和排序后的行号提交，不改变点播顺序。
+    const saving = type === 'like' || (type === 'addTo' && target === 'liked')
     send({
       type,
-      ids,
+      ids: saving && selected.length > 1
+        ? [...selected].sort((a, b) => a - b).map((i) => tracks[i].t.id)
+        : ids,
       list: target
     })
     context(null)

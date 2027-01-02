@@ -44,6 +44,22 @@ export function readViews(raw: unknown) {
     }
   return out
 }
+// 旧版按批次追加歌曲和 MV。仅整理未选择过排序的分类，已保存的手动位置留在原槽位。
+export function migrateFavoriteOrder(
+  ids: string[],
+  tracks: Record<string, Track>,
+  meta: FavoriteMeta,
+  views: FavoriteView
+) {
+  const automatic = (id: string) => !views[tracks[id]?.video ? 'mv' : 'song']
+  const dated = (id: string) => meta[trackKey(id)]?.at ?? 0
+  const rows = ids.filter(automatic)
+  if (!rows.some((id, i) => i > 0 && dated(id) > dated(rows[i - 1]))) return ids
+  // 稳定排序保留同批次以及日期未知的旧收藏之间的相对顺序。
+  rows.sort((a, b) => dated(b) - dated(a))
+  let next = 0
+  return ids.map((id) => (automatic(id) ? rows[next++] : id))
+}
 export type FavoriteRow = {
   key: string
   kind: Category

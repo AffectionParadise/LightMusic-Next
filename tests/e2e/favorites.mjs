@@ -420,15 +420,20 @@ try {
     assert.deepEqual(await inspect(), listCommands)
     await close()
     await playlist.click({ button: 'right' })
-    // 侧栏下载放在根菜单，避免出现第三级。
-    const download = (await inspect()).filter(([, icon]) => icon === 'download')
-    assert.deepEqual(download, [['下载全部', 'download', true, null]])
+    // 侧栏把下载和文件操作放在根菜单，子菜单不重复提供。合并两层后核对完整命令。
+    const rootCommands = (await inspect()).filter(([, icon]) =>
+      ['download', 'playlistFileImport', 'playlistFileExport'].includes(icon))
+    assert.deepEqual(rootCommands, [
+      ['下载全部', 'download', true, null],
+      ['导入歌单文件', 'playlistFileImport', false, null],
+      ['导出完整歌单', 'playlistFileExport', false, null]
+    ])
     await rootMenu.getByRole('menuitem', { name: '歌单操作', exact: true }).click()
     const nested = w.locator('.popup-menu.child-menu')
     await nested.waitFor()
     const nestedCommands = await nested.locator('button').evaluateAll((rows) =>
       rows.map((b) => [b.textContent, b.querySelector('[data-icon]')?.dataset.icon, b.disabled, b.getAttribute('aria-haspopup')]))
-    assert.deepEqual([...download, ...nestedCommands], listCommands)
+    assert.deepEqual([...rootCommands, ...nestedCommands], listCommands)
     await w.keyboard.press('ArrowLeft')
     await close()
     await compare(song)
@@ -844,6 +849,7 @@ try {
     await w.getByText('收藏已变化，请重新核对', { exact: true }).waitFor()
     assert.deepEqual(await ids(), ['v', 'b'])
     await send({ type: 'like', ids: ['a'], value: true })
+    await waitIds(['a', 'v', 'b'])
     const first = (await read()).favoriteMeta['t:a'].at
     await send({ type: 'like', ids: ['a'], value: true })
     assert.equal((await read()).favoriteMeta['t:a'].at, first)
@@ -1046,12 +1052,12 @@ try {
     try {
       await send({ type: 'like', ids: ['a'], value: false })
       await w.getByText('Favorites not saved. Try again.', { exact: true }).waitFor()
-      assert.deepEqual(await ids(), ['v', 'b', 'a'])
+      assert.deepEqual(await ids(), ['a', 'v', 'b'])
     } finally {
       rmdirSync(blocked)
     }
     const disk = JSON.parse(readFileSync(library, 'utf8'))
-    assert.deepEqual(disk.lists.find((l) => l.id === 'liked').ids, ['v', 'b', 'a'])
+    assert.deepEqual(disk.lists.find((l) => l.id === 'liked').ids, ['a', 'v', 'b'])
     await app.close()
     app = undefined
     await launch()
@@ -1061,7 +1067,7 @@ try {
     )
     assert.deepEqual((await read()).favoriteMeta['e:playlist-101'], { pinned: true, at: 123456 })
     assert.equal((await read()).tracks.v.version, 'Live')
-    assert.deepEqual(await ids(), ['v', 'b', 'a'])
+    assert.deepEqual(await ids(), ['a', 'v', 'b'])
     console.log(
       'PASS F04 F09 same-name providers and version retained on restart, real write failure and rollback'
     )
@@ -1069,6 +1075,9 @@ try {
     app = undefined
     const onlyVideo = JSON.parse(readFileSync(library, 'utf8'))
     onlyVideo.lists.find((l) => l.id === 'liked').ids = ['v']
+    onlyVideo.data.c = track('c', '雨后')
+    onlyVideo.data.d = track('d', '夜色')
+    onlyVideo.lists.find((l) => l.id === 'local').ids = ['a', 'c', 'd']
     onlyVideo.favorites = []
     onlyVideo.prefs.language = 'zh'
     writeFileSync(library, JSON.stringify(onlyVideo))
@@ -1095,6 +1104,40 @@ try {
     await button('撤销', w.locator('.favorite-toast')).click()
     await waitIds(['v'])
     console.log('PASS MV keyboard selection, remove favorite and undo')
+
+    await send({ type: 'like', ids: ['a'], value: true })
+    await waitIds(['a', 'v'])
+    await page('本地音乐')
+    const localRows = w.locator('.local-music .item[data-row]')
+    await localRows.nth(2).waitFor()
+    const titles = await localRows.evaluateAll((rows) => rows.map((row) => row.dataset.track))
+    const expected = titles.filter((title) => title !== '落日列车')
+    assert.equal(expected.length, 2)
+    for (const i of [2, 1, 0]) {
+      const row = localRows.nth(i)
+      const target = i === 1 ? row.locator('button.credit').first() : row
+      await target.click({ modifiers: ['ControlOrMeta'] })
+    }
+    await localRows.and(w.locator('.selected')).nth(2).waitFor()
+    await localRows.nth(0).click({ button: 'right' })
+    await w.getByRole('menuitem', { name: '收藏', exact: true }).click()
+    const ordered = [...expected.map((title) => title === '雨后' ? 'c' : 'd'), 'a', 'v']
+    await waitIds(ordered)
+    await page('我的收藏')
+    await category('歌曲')
+    const checkOrder = async () => {
+      const rows = w.locator('.favorites-page .item[data-row]')
+      await rows.nth(2).waitFor()
+      assert.deepEqual(await rows.evaluateAll((items) => items.map((row) => row.dataset.track)),
+        [...expected, '落日列车'])
+    }
+    await checkOrder()
+    await app.close()
+    app = undefined
+    await launch()
+    await waitIds(ordered)
+    await checkOrder()
+    console.log('PASS reverse selection keeps visible batch order ahead of existing favorites across restart')
   }
   assert.deepEqual(errors, [])
 } catch (err) {
