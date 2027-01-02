@@ -74,6 +74,8 @@ export async function observePvWindow(win, page, wire) {
       if (hit) note('input ' + hit[1] + ' ' + hit[2] + (hit[3] ?? ''))
       const entry = /^PV-ENTRY (mousedown|mouseup|click) (button|body|other) (focused|blurred) (active|inactive)$/.exec(message)
       if (entry) note('entry ' + entry.slice(1).join(' '))
+      const host = /^PV-HOST (check|confirm|open|allowed|denied|rejected|mounted|removed) (frame|back|finder|body|other) (focused|blurred)$/.exec(message)
+      if (host) note('host ' + host.slice(1).join(' '))
     })
   })
   for (const [emitter, event] of [[page.context(), 'context-closed'], [page, 'page-closed']]) {
@@ -82,6 +84,62 @@ export async function observePvWindow(win, page, wire) {
       wire.lifecycle(event)
     })
   }
+}
+
+// 只在临时测试宿主创建参数通道期间观察。不启动端口，不输出曲目、工程或协议标识。
+// 参数页的焦点确认和打开请求共用通道，分别记录收到请求、实际答复和原生对话框挂载。
+export async function observePvHost(page) {
+  await page.evaluate(() => {
+    const Channel = window.MessageChannel
+    const record = action => {
+      const active = document.activeElement
+      const target = active === document.body ? 'body' : active?.matches('.fx-parameters iframe') ? 'frame'
+        : active?.matches('.fx-back') ? 'back' : active?.matches('.fx-finder input') ? 'finder' : 'other'
+      console.info('PV-HOST', action, target, document.hasFocus() ? 'focused' : 'blurred')
+    }
+    function receive({ data, ports }) {
+      const reply = ports[0]
+      if (!reply || (!data?.checkEditorFocus && !data?.confirmEditorFocus && !data?.pvEditor)) return
+      record(data.checkEditorFocus ? 'check' : data.confirmEditorFocus ? 'confirm' : 'open')
+      // 只在本次请求附带的独立回复口观察第一次发送，所有参数原样转发。
+      const send = reply.postMessage
+      reply.postMessage = function (result, ...rest) {
+        delete reply.postMessage
+        const value = Reflect.apply(send, this, [result, ...rest])
+        if (result === 'rejected') record('rejected')
+        if (typeof result === 'boolean') record(result ? 'allowed' : 'denied')
+        return value
+      }
+    }
+    class HostChannel extends Channel {
+      constructor() {
+        super()
+        this.port1.addEventListener('message', receive)
+      }
+    }
+    const observer = new MutationObserver(changes => {
+      for (const { addedNodes, removedNodes } of changes) {
+        for (const node of addedNodes) if (node.matches?.('dialog.pv-editor')) record('mounted')
+        for (const node of removedNodes) if (node.matches?.('dialog.pv-editor')) record('removed')
+      }
+    })
+    function restore() {
+      if (window.MessageChannel === HostChannel) window.MessageChannel = Channel
+    }
+    // 宿主在参数帧的加载回调里同步建立私有通道。限制观察范围，重载后也能跟踪新端口。
+    function loading({ target }) {
+      if (!target.matches?.('.fx-parameters iframe') || window.MessageChannel !== Channel) return
+      observer.observe(target.closest('.fx-workspace'), { childList: true })
+      window.MessageChannel = HostChannel
+      setTimeout(restore, 0)
+    }
+    document.addEventListener('load', loading, true)
+    window.addEventListener('pagehide', () => {
+      restore()
+      document.removeEventListener('load', loading, true)
+      observer.disconnect()
+    }, { once: true })
+  })
 }
 
 // 沿用原来的两帧布局等待。在参数帧记录交接当时的焦点，不能用超时十秒后仍被选中的按钮代替。

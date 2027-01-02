@@ -10,7 +10,7 @@ import { DecisionDialog } from '../../ui/DecisionDialog'
 import { openModal } from '../../ui/modalMotion'
 import './pvEditor.css'
 
-export type PvLaunch = { storage: MessagePort; project: unknown; prefs: unknown }
+export type PvLaunch = { storage: MessagePort; project: unknown; prefs: unknown; release: () => void }
 type Props = { launch: PvLaunch; s: State; example: State['lines']; day: boolean; reduce: boolean; en: boolean; close: () => void }
 
 // 确认文案、操作范围和风险样式由主界面决定。内嵌页只能选择已经登记的操作。
@@ -116,8 +116,9 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
       wire.current?.close()
       wire.current = undefined
       relay.current?.close()
-      launch.storage.postMessage('closed')
-      launch.storage.close()
+      // 草稿转发随编辑器立即停止。关闭通知及端口释放由拥有参数帧和预览的宿主完成。
+      launch.storage.onmessage = null
+      launch.release()
       for (const token of tokens.current) void window.light.pvEditor({ type: 'cancel', token })
       tokens.current.clear()
     }

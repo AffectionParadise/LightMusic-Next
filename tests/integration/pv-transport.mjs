@@ -190,6 +190,29 @@ test('区分按下、松开和乱序回复，无关按键、坐标和错误内�
   assert.doesNotMatch(JSON.stringify(log), /不记录|918273/)
 })
 
+test('入口点击已完成但挂载超时时，仍能核对按下与松开的回执且不泄露坐标', async t => {
+  const { wire, renderer: { client, peer }, log } = await fixture(t)
+  wire.mark('entry-click')
+  for (const [id, type] of [[1, 'mousePressed'], [2, 'mouseReleased']]) {
+    await transfer(client, peer, { id, method: 'Input.dispatchMouseEvent', params: { type, x: 738214 } })
+    await transfer(peer, client, { id, result: {} })
+  }
+  wire.mark('entry-frame')
+  for (let id = 3; id <= 22; id++) {
+    await transfer(client, peer, { id, method: 'Runtime.callFunctionOn' })
+    await transfer(peer, client, { id, result: {} })
+  }
+  wire.mark('diagnosis')
+  assert.equal(log.find(e => e.event === 'entry-click-result').completed, true)
+  assert.deepEqual(log.filter(e => e.event === 'input-call').map(e => e.action), ['mousePressed', 'mouseReleased'])
+  assert.deepEqual(log.filter(e => e.event === 'input-reply').map(e => e.result), ['ok', 'ok'])
+  const { steps } = log.find(e => e.event === 'entry-click-steps')
+  assert.equal(steps.length, 2)
+  assert.ok(steps.every(row => row.phase === 'entry-click' && row.replyMs >= 0))
+  assert.ok(log.find(e => e.event === 'failure-steps').steps.every(row => row.phase === 'entry-frame'))
+  assert.doesNotMatch(JSON.stringify(log), /738214/)
+})
+
 test('关闭镜头手法超时时按首错冻结最近步骤，区分已回复的定位与仍在途的按下', async t => {
   const { wire, renderer: { client, peer }, log } = await fixture(t)
   wire.mark('shot-close')
@@ -302,6 +325,9 @@ test('追踪模式按发出时的目标区分已卸载子帧和主页面，迟�
   await transfer(client, peer, { id: 5, method: 'Runtime.evaluate', params: { expression: '不记录表达式' } })
   await transfer(peer, client, { id: 5, error })
   const replies = log.filter(e => e.event === 'page-enable-error')
+  const late = replies.find(e => e.target === 'iframe')
+  assert.equal(late.detachedWhenSent, false)
+  assert.equal(late.detachedPhase, 'editor')
   assert.deepEqual(replies.map(e => [e.requestPhase, e.phase, e.target, e.detached, e.code]), [
     ['preview', 'preview', 'page', false, -32001],
     ['editor', 'preview', 'iframe', true, -32001],
@@ -330,6 +356,8 @@ test('分离通知之后才发出的子帧命令仍有归属，重用标识时�
   const commands = log.find(e => e.commands)?.commands
   assert.equal(commands.detached, 1)
   assert.deepEqual(commands.oldest.map(e => [e.target, e.detached]), [['iframe', true], ['page', false]])
+  assert.deepEqual(commands.oldest.map(e => e.detachedWhenSent), [true, false])
+  assert.equal(commands.oldest[0].detachedPhase, 'editor')
   assert.equal(log.find(e => e.event === 'exit-summary').pageDetachedToFailureMs, undefined)
   assert.doesNotMatch(JSON.stringify(log), /临时子帧/)
 })

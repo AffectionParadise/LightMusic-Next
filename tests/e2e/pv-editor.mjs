@@ -16,7 +16,7 @@ import { checkPvEntry } from '../helpers/pv-entry.mjs'
 import { checkPreview, pvActionTimeout } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
-import { diagnosePvFailure, observePvApplication, observePvInput, observePvWindow, preparePvEntry } from '../helpers/pv-lifetime.mjs'
+import { diagnosePvFailure, observePvApplication, observePvHost, observePvInput, observePvWindow, preparePvEntry } from '../helpers/pv-lifetime.mjs'
 import { pvShutdown } from '../helpers/pv-shutdown.mjs'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
@@ -194,6 +194,7 @@ async function testEditor() {
   wire.mark('open-parameters')
   await w.getByRole('button', { name: t('歌词选项', 'Lyric options'), exact: true }).first().click()
   await w.getByRole('menuitem', { name: t('歌词样式', 'Lyric style') }).click()
+  if (trace) await observePvHost(w)
   await w.locator('[data-edit="mod:visualizer-kinetic:kinetic"]').click()
   if (process.argv.includes('--entry'))
     return checkPvEntry({ w, controls, edit, field, open, wire })

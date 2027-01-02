@@ -31,6 +31,10 @@ function packet(data) {
   try { return JSON.parse(data.toString()) } catch { return undefined }
 }
 
+function trackedClick(phase) {
+  return phase === 'entry-click' || phase === 'shot-close'
+}
+
 // 只记录历史失败步骤的按下和松开，不保留键值、文本、坐标或协议标识。
 function inputAction(phase, method, message) {
   if (method === 'Input.dispatchKeyEvent' && phase === 'space-eExtra') {
@@ -38,7 +42,7 @@ function inputAction(phase, method, message) {
     if (['rawKeyDown', 'keyDown', 'keyUp'].includes(action)) return action
   }
   if (method === 'Input.dispatchMouseEvent' &&
-      (phase === 'shot-close' || /^matrix-\d+x\d+-[\d.]+-(Easy|Pro|Mobile)$/.test(phase))) {
+      (trackedClick(phase) || /^matrix-\d+x\d+-[\d.]+-(Easy|Pro|Mobile)$/.test(phase))) {
     const action = packet(message)?.params?.type
     if (['mousePressed', 'mouseReleased'].includes(action)) return action
   }
@@ -87,10 +91,11 @@ function watchCommands(ws, { phase, report }) {
         const target = targets.get(id)
         if (target) {
           target.detached = true
+          target.detachedPhase = phase()
           // 驱动可能在收到分离通知之后才发出 Page.enable。短暂保留类型，不延用旧目标编号。
           if (id.length <= 128) {
             if (retired.size >= 64) retired.delete(retired.keys().next().value)
-            retired.set(id, { type: target.type, detached: true })
+            retired.set(id, { type: target.type, detached: true, detachedPhase: target.detachedPhase })
           }
         }
         if (target?.type === 'page') report({ event: 'page-detached' })
@@ -109,7 +114,8 @@ function watchCommands(ws, { phase, report }) {
     if (request.step) request.step.reply = receivedAt
     // 一次点击包含多次跨帧检查。早期耗时的定位可能已离开最近步骤，迟到的回复也要关联原来的动作。
     if (receivedAt - request.at >= 500 &&
-        (request.phase === 'shot-close' || request.phase === 'space-eExtra' || request.phase.startsWith('matrix-'))) {
+        (trackedClick(request.phase) || request.phase === 'entry-frame' || request.phase === 'space-eExtra' ||
+          request.phase.startsWith('matrix-'))) {
       report({ event: 'slow-reply', requestPhase: request.phase, method: request.method,
         target: request.target?.type, replyMs: Math.round(receivedAt - request.at) })
     }
@@ -124,7 +130,8 @@ function watchCommands(ws, { phase, report }) {
     if (!Number.isInteger(code)) return
     report({
       event: 'page-enable-error', code, requestPhase: request.phase,
-      target: request.target?.type ?? 'unknown', detached: request.target?.detached
+      target: request.target?.type ?? 'unknown', detached: request.target?.detached,
+      detachedWhenSent: request.detachedWhenSent, detachedPhase: request.target?.detachedPhase
     })
   }
   function remember(id, method, message) {
@@ -144,7 +151,8 @@ function watchCommands(ws, { phase, report }) {
       pending.delete(pending.keys().next().value)
       evicted++
     }
-    const request = { phase: phase(), method, target, at: performance.now() }
+    // 目标对象还会收到分离通知。冻结发送时的状态，区分在途卸载与驱动事后查询。
+    const request = { phase: phase(), method, target, detachedWhenSent: target?.detached, at: performance.now() }
     // 只保留最近的协议步骤。等待定位时最后一个已回复的命令与仍在途的命令同样重要。
     request.step = { at: request.at, phase: request.phase, method, target: target?.type }
     if (recent.length === 16) recent.shift()
@@ -164,7 +172,8 @@ function watchCommands(ws, { phase, report }) {
     const detached = requests.filter(request => request.target?.detached).length
     const oldest = requests.slice(0, 3).map(request => ({
       method: request.method, phase: request.phase, input: request.input, ageMs: Math.round(now - request.at),
-      target: request.target?.type ?? 'unknown', detached: request.target?.detached
+      target: request.target?.type ?? 'unknown', detached: request.target?.detached,
+      detachedWhenSent: request.detachedWhenSent, detachedPhase: request.target?.detachedPhase
     }))
     return { sent, replies, evicted, peak, pending: pending.size, detached, oldest, lastReply,
       replyAgeMs: receivedAt === undefined ? undefined : Math.round(now - receivedAt) }
@@ -261,7 +270,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   let requestTime, earlyQuit
   let intent, accepted, willQuit, jsExit, launcherEnd, browserEnd, stderrEnd, windowClose, failure
   let pageDetached, pageClosed, contextClosed, pageCrashed, closeCommand
-  let steps, closeStarted
+  let steps, clickStarted, entrySteps
   const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
   function point() {
@@ -372,15 +381,22 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         report('driver', { event: 'first-failure' })
         // 诊断本身也会向页面发请求。在读状态或截图之前记录首错时的协议现场。
         if (!ambiguous && steps) report('driver', { event: 'failure-steps', steps: steps() })
+        if (!ambiguous && entrySteps && phase === 'entry-frame')
+          report('driver', { event: 'entry-click-steps', steps: entrySteps })
       }
-      if (verbose && next === 'shot-close') closeStarted = performance.now()
-      if (verbose && phase === 'shot-close' && closeStarted !== undefined) {
-        const ms = Math.round(performance.now() - closeStarted)
-        report('driver', { event: 'shot-close-result', durationMs: ms, completed: next === 'shot-return' })
-        if (ms >= 500 && !failure && !ambiguous && steps)
-          report('driver', { event: 'shot-close-steps', steps: steps().filter(row => row.phase === phase) })
-        closeStarted = undefined
+      if (verbose && trackedClick(phase) && clickStarted !== undefined) {
+        const ms = Math.round(performance.now() - clickStarted)
+        const completed = next === (phase === 'entry-click' ? 'entry-frame' : 'shot-return')
+        report('driver', { event: phase + '-result', durationMs: ms, completed })
+        if (!failure && !ambiguous && steps && (ms >= 500 || next === 'entry-frame')) {
+          const recent = steps().filter(row => row.phase === phase)
+          if (ms >= 500) report('driver', { event: phase + '-steps', steps: recent })
+          // 等待挂载时的轮询会挤掉入口点击。仅在本次等待失败时补发尚未输出的快照。
+          else entrySteps = recent
+        }
       }
+      if (next !== 'entry-frame') entrySteps = undefined
+      clickStarted = verbose && trackedClick(next) ? performance.now() : undefined
       phase = next
       if (verbose) report('driver', { event: next })
     },

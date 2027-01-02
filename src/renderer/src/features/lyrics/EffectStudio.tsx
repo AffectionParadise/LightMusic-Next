@@ -33,6 +33,25 @@ export function EffectStudio(props: Props) {
   const timing = useTimingDraft(s, mode === 'normal')
   const closing = useLayerClosing()
   const workspace = useRef<HTMLDivElement>(null)
+  const initialBackFocus = useRef(true)
+  // 只保留当前参数连接尚未消费的交接。用户在宿主里继续操作后，即使焦点又回到空白处也作废。
+  const focusGrant = useRef<{ port: MessagePort; pressedAt: number } | null>(null)
+  const lastHostAction = useRef(0)
+  const cancelReturn = useRef<() => void>(undefined)
+  // 消息可能晚于用户下一次操作才抵达。子帧与宿主各自以文档创建为时间原点，
+  // 统一到同一时基后只比较先后。预览把焦点退回主体不算用户选择了其他控件。
+  function interruptEntry(event: { timeStamp: number; target: EventTarget }) {
+    if (event.target === parameters.current) return
+    lastHostAction.current = Math.max(lastHostAction.current, performance.timeOrigin + event.timeStamp)
+    revokeGrant()
+  }
+  function currentEntry(pressedAt: unknown) {
+    return typeof pressedAt === 'number' && Number.isFinite(pressedAt) && pressedAt > lastHostAction.current
+  }
+  function revokeGrant() {
+    focusGrant.current = null
+    cancelReturn.current?.()
+  }
   // 即使面板和字形边界不变，跨进程快照也会克隆设置。重新绑定会暴露并重绘整个阅读器。
   useLayoutEffect(() => {
     if (mode !== 'normal' || closing || !s.lines.length) return
@@ -189,6 +208,7 @@ export function EffectStudio(props: Props) {
   const stopRegions = useRef<() => void>(undefined)
   const stopInk = useRef<() => void>(undefined)
   function disconnect() {
+    revokeGrant()
     resetting.current = false
     stopInk.current?.()
     stopInk.current = undefined
@@ -198,34 +218,78 @@ export function EffectStudio(props: Props) {
     channel.current = null
   }
   useEffect(() => disconnect, [])
+  // 快速关闭时，预览重新建帧会清除跨进程焦点，甚至晚于 iframe 的 load。
+  // 等实际舞台就绪或报错再交还一次，用户已改选其他控件时只释放原端口。
+  function returnToEntry(owner: MessagePort, frame: HTMLIFrameElement, storage: MessagePort) {
+    const screen = workspace.current?.querySelector('.fx-screen')
+    const observer = new MutationObserver(settle)
+    function finish(restore: boolean) {
+      if (cancelReturn.current !== cancel) return
+      cancelReturn.current = undefined
+      observer.disconnect()
+      if (restore && document.activeElement === document.body) frame.focus({ preventScroll: true })
+      storage.postMessage(restore && document.activeElement === frame ? 'closed' : 'rejected')
+      storage.close()
+    }
+    const cancel = () => finish(false)
+    function settle() {
+      if (cancelReturn.current !== cancel) return
+      if (!screen?.isConnected || owner !== channel.current || !frame.isConnected || resetting.current ||
+        frame.closest('[inert]') || document.querySelector('dialog:modal, .popup-menu')) return cancel()
+      const state = screen.querySelector<HTMLElement>('iframe.folia')?.dataset.stageState
+      if (state === 'loading' || state === 'recovering') return
+      finish(document.hasFocus())
+    }
+    cancelReturn.current?.()
+    cancelReturn.current = cancel
+    if (screen) observer.observe(screen, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-stage-state'] })
+    // 对话框清理早于同一轮提交中预览节点的插入。
+    queueMicrotask(settle)
+  }
   function connect(frame: HTMLIFrameElement) {
     const { port1, port2 } = new MessageChannel()
     disconnect()
     setReadyPort(null)
     channel.current = port1
     allowReturn(false)
+    // 子页可能已收到可信点击而宿主还未收到跨进程焦点变更。直接打开和请求交接都要
+    // 识别这一个初始位置。离开或主动操作过返回键后，不再把它当作自动聚焦。
+    const atInitialBack = () => initialBackFocus.current && navigator.userActivation.isActive &&
+      document.activeElement === workspace.current?.querySelector('.fx-toolbar .fx-back')
     port1.onmessage = ({ data, ports }) => {
       if (channel.current !== port1) return
-      if (data?.checkEditorFocus && ports[0]) {
-        // 嵌套预览启动时焦点可能回到宿主主体。不得重定向点击、Tab、浮层或非活动窗口的焦点。父级仍显示检查器活动时，
-        // 内部编辑器也可能已失焦。
+      if ((data?.checkEditorFocus || data?.confirmEditorFocus) && ports[0]) {
         const active = document.activeElement
-        const resume = document.hasFocus() && (active === document.body || active === frame) &&
+        const opening = data.opening === true && mode === 'mod:visualizer-kinetic:kinetic'
+        const firstPress = opening && data.entryPress === true && atInitialBack()
+        const valid = data.confirmEditorFocus
+          ? focusGrant.current?.port === port1 && focusGrant.current.pressedAt === data.pressedAt &&
+            navigator.userActivation.isActive
+          : !opening || currentEntry(data.pressedAt)
+        const resume = valid && document.hasFocus() && (active === document.body || active === frame || firstPress) &&
           !resetting.current && frame.isConnected && !frame.closest('[inert]') &&
           !document.querySelector('dialog:modal, .popup-menu')
         if (resume && active !== frame) frame.focus({ preventScroll: true })
-        ports[0].postMessage(resume && document.activeElement === frame)
+        const allowed = resume && document.activeElement === frame
+        focusGrant.current = allowed && opening && !data.confirmEditorFocus
+          ? { port: port1, pressedAt: data.pressedAt }
+          : null
+        ports[0].postMessage(allowed)
         ports[0].close()
         return
       }
       if (mode === 'mod:visualizer-kinetic:kinetic' && data?.pvEditor && ports[0]) {
+        revokeGrant()
         const expected = currentPv.current == null ? 'pv:demo' : 'pv:song:' + currentPv.current
         // 预览启动可能在真实点击和收到消息之间把焦点归还给宿主。其他控件已获焦时不再打开。
-        const focused = document.activeElement === frame ||
-          (document.activeElement === document.body && navigator.userActivation.isActive && document.hasFocus())
-        if (data.pvEditor === expected && focused && frame.isConnected && !resetting.current &&
+        const focused = document.hasFocus() && (document.activeElement === frame || atInitialBack() ||
+          (document.activeElement === document.body && navigator.userActivation.isActive))
+        if (data.pvEditor === expected && currentEntry(data.pressedAt) && focused && frame.isConnected && !resetting.current &&
           !frame.closest('[inert]') && !document.querySelector('dialog:modal, .popup-menu')) {
-          launchPv({ storage: ports[0], project: data.project, prefs: data.prefs })
+          // 原生对话框会记住打开前的活动元素，先让它记住实际的参数帧。
+          if (document.activeElement !== frame) frame.focus({ preventScroll: true })
+          const storage = ports[0]
+          launchPv({ storage, project: data.project, prefs: data.prefs, release: () => returnToEntry(port1, frame, storage) })
         } else {
           // 重置中也要结束这次握手。未打开编辑器时不得用关闭通知把焦点抢回参数帧。
           ports[0].postMessage('rejected')
@@ -359,12 +423,14 @@ export function EffectStudio(props: Props) {
     : cn('预览不影响当前播放，保存后仅应用于此效果。', 'Preview leaves playback unchanged. Settings apply only to this effect.')
   const statusHint = useOverflowHint(status)
   return (
-    <div className="fx-workspace" ref={workspace} data-mode={mode} onKeyDown={(event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault()
-        finder()?.select()
-      }
-    }}>
+    <div className="fx-workspace" ref={workspace} data-mode={mode}
+      onPointerDownCapture={interruptEntry} onKeyDownCapture={interruptEntry} onFocusCapture={interruptEntry}
+      onKeyDown={(event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+          event.preventDefault()
+          finder()?.select()
+        }
+      }}>
       {picker && (
         <ColorPicker {...picker} en={en}
           change={(color) => { chosenColor.current = color }}
@@ -377,6 +443,8 @@ export function EffectStudio(props: Props) {
         <button
           className="fx-back"
           autoFocus
+          onBlur={() => { initialBackFocus.current = false }}
+          onPointerDown={() => { initialBackFocus.current = false }}
           onClick={back}
           aria-label={cn('返回歌词样式', 'Back to styles')}
           data-tip={cn('返回歌词样式', 'Back to styles')}

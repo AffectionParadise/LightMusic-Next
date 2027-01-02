@@ -90,7 +90,7 @@ export function KineticControls({ en, port, store, changed, cleared, reveal }) {
 
 // 预览启动时，焦点通知可能早于文档状态，也可能在点击之后短暂退回宿主。
 // 只在原操作仍有效时等候交接。转向其他控件、下一次输入及卸载都会撤销意图。
-function waitForEntryFocus(button, current, pendingFocus, inspector) {
+function waitForEntryFocus(button, current, pendingFocus, inspector, pressedAt) {
   return new Promise(resolve => {
     const events = new AbortController()
     const options = { signal: events.signal }
@@ -104,9 +104,10 @@ function waitForEntryFocus(button, current, pendingFocus, inspector) {
     }
     const cancel = () => finish(false)
     const valid = () => !events.signal.aborted && current() && button.isConnected && navigator.userActivation.isActive
-    // 只发一次确认。等待期间继续核对点击的有效期，宿主不回包或焦点再次转移也要释放端口。
+    // 确认排队期间预览可能把焦点退回宿主主体。先保持原点击的有效期，
+    // 确实失焦时才让宿主检查这次交接是否被用户打断，不重放点击或打开请求。
     function watchConfirmation() {
-      if (!valid() || left) return cancel()
+      if (!valid()) return cancel()
       frame = requestAnimationFrame(watchConfirmation)
     }
     async function check() {
@@ -115,7 +116,12 @@ function waitForEntryFocus(button, current, pendingFocus, inspector) {
         if (!inspector) return cancel()
         left = false
         frame = requestAnimationFrame(watchConfirmation)
-        const resume = await inspector.recover(events.signal)
+        const intent = { signal: events.signal, pressedAt }
+        let resume = await inspector.recover(intent)
+        if (resume && valid() && left) {
+          left = false
+          resume = await inspector.recover({ ...intent, confirm: true })
+        }
         cancelAnimationFrame(frame)
         if (!resume || !valid() || left) return cancel()
         // 宿主可能仍选中参数帧，但子页已退到空白处。先恢复按钮，再等文档报告获焦。
@@ -241,11 +247,12 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
     if (!event.isTrusted || !button.isConnected) return
     pendingFocus.current?.()
     const attempt = ++entry.current
+    const pressedAt = performance.timeOrigin + event.timeStamp
     // 失焦也可能发生在原生点击到 React 处理之间，此时活动元素已经是文档主体。
     if (document.activeElement !== button || !document.hasFocus()) {
       const revision = sequence.current
       const current = () => attempt === entry.current && revision === sequence.current
-      const ready = await waitForEntryFocus(button, current, pendingFocus, inspector)
+      const ready = await waitForEntryFocus(button, current, pendingFocus, inspector, pressedAt)
       if (!ready || !current() || !button.isConnected || document.activeElement !== button || !document.hasFocus()) return
     }
     const prefs = preferences.current
@@ -255,7 +262,8 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
       if (data === 'closed' || data === 'rejected') {
         port1.close()
         // 只有实际打开的编辑器归还焦点。拒绝请求时保留用户已经转到的查找框或其他控件。
-        if (data === 'closed' && attempt === entry.current && button.isConnected) button.focus({ preventScroll: true })
+        if (data === 'closed' && attempt === entry.current && button.isConnected &&
+          document.activeElement === document.body) button.focus({ preventScroll: true })
         return
       }
       const { id, request } = data
@@ -267,7 +275,7 @@ function Console({ en, store, target, changed, reveal, cleared, port }) {
       } catch { ok = false }
       port1.postMessage({ id, result: ok })
     }
-    port.postMessage({ pvEditor: target.key, project: draft.current, prefs }, [port2])
+    port.postMessage({ pvEditor: target.key, pressedAt, project: draft.current, prefs }, [port2])
   }
   if (!project) return <p role="status">{error || t('正在读取编排…', 'Loading arrangement…')}
     {error && <Button onClick={() => refresh(n => n + 1)}>{t('重试', 'Retry')}</Button>}

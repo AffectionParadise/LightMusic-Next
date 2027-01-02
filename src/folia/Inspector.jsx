@@ -271,8 +271,12 @@ function Controls({ mode, profile, port, appearance, section, store, language, k
     }
   }
   // 隔离帧通过已有私有端口向宿主查询焦点，不传输草稿。
-  function restoreEditor(signal) {
-    if (leavingEditor.current || signal?.aborted) return Promise.resolve(false)
+  function restoreEditor(intent) {
+    const signal = intent?.signal
+    // 按下新按钮时先标记离开旧控件，按钮获焦后才清除。真实点击可能早于获焦，
+    // 此时主动打开仍须让宿主核准。普通失焦恢复继续尊重指针移出与 Tab 离开。
+    if (signal?.aborted || (!signal && leavingEditor.current)) return Promise.resolve(false)
+    const entryPress = !!signal && leavingEditor.current && navigator.userActivation.isActive
     const confirmation = new Promise((resolve) => {
       const { port1, port2 } = new MessageChannel()
       const finish = (resume) => {
@@ -287,7 +291,9 @@ function Controls({ mode, profile, port, appearance, section, store, language, k
       signal?.addEventListener('abort', cancel, { once: true })
       port1.onmessage = (event) => finish(event.data === true)
       try {
-        port.postMessage({ checkEditorFocus: true }, [port2])
+        const request = intent?.confirm ? { confirmEditorFocus: true, pressedAt: intent.pressedAt }
+          : { checkEditorFocus: true, opening: !!signal, entryPress, pressedAt: intent?.pressedAt }
+        port.postMessage(request, [port2])
       } catch {
         port2.close()
         cancel()

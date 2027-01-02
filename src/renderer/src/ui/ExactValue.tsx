@@ -5,7 +5,7 @@ import './precision.css'
 
 // 仅内嵌编辑器区分帧重置和真正转移焦点，其他文档仍在失焦时同步提交。
 export const EditorFocus = createContext<{
-  recover: (signal?: AbortSignal) => Promise<boolean>
+  recover: (intent?: { signal: AbortSignal; pressedAt: number; confirm?: boolean }) => Promise<boolean>
   draft: { current: ((cancel: boolean) => void) | null }
 } | null>(null)
 
