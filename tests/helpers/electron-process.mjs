@@ -52,16 +52,19 @@ export function processWaits(api, clock) {
       try {
         api ??= windowsApi()
         if (clock) started ??= sampleClock()
-        for (const { pid, creationTime } of processes) {
+        for (const { pid, creationTime, spawned } of processes) {
           if (!Number.isSafeInteger(pid) || pid < 1 || pid === process.pid || handles.has(pid) || completed.has(pid)) continue
-          if (!Number.isFinite(creationTime) || creationTime <= 0) continue
+          // 托盘助手在应用退出时才启动，只接受本次动作到通知之间创建的实例。其他进程仍精确比对。
+          const recent = creationTime === undefined && Array.isArray(spawned) && spawned.length === 2 &&
+            spawned.every(Number.isSafeInteger) && spawned[0] > 0 && spawned[1] >= spawned[0]
+          if (!recent && (!Number.isFinite(creationTime) || creationTime <= 0)) continue
           const handle = api.open(pid)
           if (!handle) continue
           try {
             // Electron 可能丢弃不足一毫秒的部分。编号已复用或身份查不到时不能跟踪新进程。
             const created = api.created(handle)
             if (!Number.isFinite(created)) continue
-            if (Math.abs(created - creationTime) < 1) handles.set(pid, handle)
+            if (recent ? created >= spawned[0] && created < spawned[1] + 1 : Math.abs(created - creationTime) < 1) handles.set(pid, handle)
             else completed.set(pid, 'replaced')
           } finally {
             if (!handles.has(pid)) api.close(handle)

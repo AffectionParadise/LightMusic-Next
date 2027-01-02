@@ -4,10 +4,34 @@ type Target = { pid: number; creationTime: number }
 type Request = { owner: number; started: number; targets: Target[] }
 const budget = 3500
 
-// 只处理退出时长时间得不到调度的后台线程。两档进程类均止于 Windows 普通线程基准 8。
-export function exitPriority(processClass: number, relative: number) {
-  if (processClass === 0x20 && (relative === -4 || relative === -15)) return 0
+// 普通进程和 GPU 进程的基准分别为 8 和 10。常规清理只将已知的低优先级调回 8。
+// 目标进程已返回 0 且连续两次只剩同一个普通级线程时，才允许这个线程提高一档至 9。
+export function exitPriority(processClass: number, relative: number, phase: 'normal' | 'last' | 'self' = 'normal') {
+  if (phase === 'last') {
+    if (processClass === 0x20 && relative === 0) return 1
+    if (processClass === 0x8000 && relative === -2) return -1
+    return
+  }
+  // 辅助程序退出后没有第二个观察器。只给它自己的低优先级工作线程留一档调度余量。
+  if (processClass === 0x20 && (relative === -2 || relative === -4 || relative === -15)) return phase === 'self' ? 1 : 0
   if (processClass === 0x8000 && (relative === -6 || relative === -15)) return -2
+}
+
+// x64 PSS_THREAD_ENTRY 的退出值 259 表示线程仍在运行，枚举结果 259 则表示已到末尾。
+// 退出中的快照可能仍保留几十个已结束的线程。枚举不完整时不能据此判断只剩一个线程。
+export function scanExitThreads(pid: number, read: (row: Buffer) => number, normalize: (id: number) => void) {
+  const row = Buffer.alloc(120)
+  let count = 0, candidate = 0
+  for (;;) {
+    const status = read(row)
+    if (status === 259) return count === 1 ? candidate : 0
+    if (status || row.readUInt32LE(16) !== pid) return 0
+    if (row.readUInt32LE(0) !== 259) continue
+    const id = row.readUInt32LE(20)
+    count++
+    if (row.readInt32LE(32) === 8) candidate = id
+    if (row.readInt32LE(36) < 0) normalize(id)
+  }
 }
 
 export function assistExit(request: Request, parent: number, api = windows) {
@@ -20,6 +44,8 @@ export function assistExit(request: Request, parent: number, api = windows) {
   const system = api()
   const active = new Map<number, number>()
   try {
+    // 后台线程首次运行时还会自行调整优先级。尽早让它完成初始化，最后再核对一次。
+    system.checkSelf()
     for (const { pid, creationTime } of targets) {
       if (!Number.isSafeInteger(pid) || pid <= 1 || pid > 0xffffffff || active.has(pid) || pid === process.pid ||
           !Number.isFinite(creationTime) || creationTime <= 0) continue
@@ -48,6 +74,8 @@ export function assistExit(request: Request, parent: number, api = windows) {
     }
   } finally {
     for (const handle of active.values()) system.close(handle)
+    // 这里只扫描自身，不再等待或启动新的辅助进程。
+    system.checkSelf()
   }
 }
 
@@ -68,10 +96,32 @@ function windows() {
   const owner = kernel.func('uint32 __stdcall GetProcessIdOfThread(intptr_t)')
   const priority = kernel.func('int __stdcall GetThreadPriority(intptr_t)')
   const set = kernel.func('int __stdcall SetThreadPriority(intptr_t,int)')
+  const processExit = kernel.func('int __stdcall GetExitCodeProcess(intptr_t,void*)')
+  const threadExit = kernel.func('int __stdcall GetExitCodeThread(intptr_t,void*)')
   const alive = (handle: number) => wait(handle, 0) === 258
+  const previous = new Map<number, number>()
+  const code = Buffer.alloc(4)
+  const complete = (handle: number) => processExit(handle, code) && code.readUInt32LE() === 0
+
+  function adjust(handle: number, pid: number, id: number, last = false) {
+    // 只申请有限查询与有限设置权，写入前复查线程归属以及进程原句柄。
+    const current = thread(0xc00, 0, id)
+    if (!current) return
+    try {
+      if (owner(current) !== pid || !alive(handle)) return
+      if (last && (!complete(handle) || !threadExit(current, code) || code.readUInt32LE() !== 259)) return
+      const level = exitPriority(processClass(handle), priority(current), handle === -1 ? 'self' : last ? 'last' : 'normal')
+      if (level !== undefined) set(current, level)
+    } finally {
+      close(current)
+    }
+  }
 
   function visit(handle: number, pid: number) {
-    // x64 的 PSS_THREAD_ENTRY。只枚举该子进程的线程，不捕获栈、上下文或内存。
+    // 两次完整快照之间沿用原来的等待间隔。失败、换人或出现其他线程都作废上次记录。
+    const last = previous.get(pid)
+    previous.delete(pid)
+    // 只枚举本次进程的线程，不捕获栈、上下文或内存。
     const slot = Buffer.alloc(8)
     if (capture(handle, 0x80, 0, slot)) return
     const snapshot = slot.readBigInt64LE()
@@ -79,20 +129,12 @@ function windows() {
       if (marker(null, slot)) return
       const cursor = slot.readBigInt64LE()
       try {
-        const row = Buffer.alloc(120)
-        while (!walk(snapshot, 3, cursor, row, row.length)) {
-          if (row.readUInt32LE(16) !== pid || row.readInt32LE(36) >= 8) continue
-          // 只申请有限查询与有限设置权。线程号也可能在遍历期间失效或复用。
-          const current = thread(0xc00, 0, row.readUInt32LE(20))
-          if (!current) continue
-          try {
-            if (owner(current) !== pid || !alive(handle)) continue
-            const level = exitPriority(processClass(handle), priority(current))
-            if (level !== undefined) set(current, level)
-          } finally {
-            close(current)
-          }
-        }
+        const id = scanExitThreads(pid,
+          row => walk(snapshot, 3, cursor, row, row.length),
+          tid => adjust(handle, pid, tid))
+        if (!id || !complete(handle)) return
+        if (id === last) adjust(handle, pid, id, true)
+        else previous.set(pid, id)
       } finally {
         remove(cursor)
       }
@@ -102,6 +144,8 @@ function windows() {
   }
   return {
     alive, visit, close: (handle: number) => { close(handle) },
+    // -1 是 Windows 的当前进程伪句柄，不在外部目标清单中，也无需关闭。
+    checkSelf: () => visit(-1, process.pid),
     open: (pid: number): number => open(0x100400, 0, pid),
     identity(handle: number) {
       // 仅读本实例给出的进程。x64 PSS_PROCESS_INFORMATION 要求结构大小精确匹配，失败时跳过。

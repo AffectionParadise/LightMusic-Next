@@ -90,7 +90,15 @@ export async function observeTrayExit(instance, main) {
         if (service !== type && !children.some(child => child.service === service)) mark('last-' + service)
         if (!children.some(child => child.type === type)) mark('last-' + type)
       }
-      for (const pid of helpers) if (!running(pid)) helpers.delete(pid)
+      for (const pid of helpers) {
+        // 助手可能先停止按编号响应，最后一个线程还在就绪队列。与其他服务共用原生等待和截止时间。
+        waits.capture([{ pid, spawned: [started, marks.get('assist-start')] }])
+        const state = waits.read(pid)
+        if (state === 'active') continue
+        if (state === 'unknown' && running(pid)) continue
+        if (state === 'gone') mark('assist-native-gone')
+        helpers.delete(pid)
+      }
       if (!helpers.size && marks.has('assist-start')) mark('assist-gone')
       if (!children.length && !helpers.size) mark('children-gone')
       return pending
