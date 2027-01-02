@@ -222,7 +222,7 @@ try {
     const name = route + (sample.pcm ? '.flac' : '.mp3')
     const path = join(profile, name)
     const job = { id: name, originalSource: source }
-    const ext = await transfer(track, {
+    const { ext } = await transfer(track, {
       job,
       prefs: { ...defaults, downloadQuality: 999000, javaResolvers: true },
       signal,

@@ -1,4 +1,4 @@
-// 联网只读核验巴赫《哥德堡变奏曲》。固定公开的 CC0 录音，页面或文件被替换时停止。
+// 联网只读核验固定的 CC0 录音。页面或文件被替换时停止。
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
@@ -11,8 +11,20 @@ import { parseFile } from 'music-metadata'
 import { _electron as electron } from 'playwright'
 import { createServer } from 'vite'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
+import { commonsSignal } from '../fixtures/commons.ts'
+import { payloadHash } from '../reference/download-reference.mjs'
 
-const { pageId, sha1, size, label } = process.argv.includes('--no4')
+const noise = process.argv.includes('--noise')
+const no4 = process.argv.includes('--no4')
+assert.ok(!noise || !no4, '一次只能指定一个样本')
+const { pageId, sha1, size, label } = noise
+  ? {
+      pageId: Number(commonsSignal.id),
+      sha1: commonsSignal.hash,
+      size: commonsSignal.size,
+      label: commonsSignal.term
+    }
+  : no4
   ? {
       pageId: 28518560,
       sha1: '9ca753dc968dcfb10b009d1b44c00dc06a6b68f1',
@@ -214,6 +226,7 @@ try {
   const load = (name) => server.ssrLoadModule('/src/' + name + '.ts')
   const { search, stream, qualityLabel } = await load('services/online')
   const { transfer } = await load('main/downloads/downloadTransfer')
+  const { TransferCheckpoint } = await load('main/downloads/transferCheckpoint')
   const { Bandwidth } = await load('main/downloads/transferPolicy')
   const { LivePauses } = await load('main/downloads/livePauses')
   const { defaults } = await load('shared/model')
@@ -241,7 +254,7 @@ try {
         prefs: { ...defaults, downloadQuality: 'hires', javaResolvers: false },
         signal,
         file: { path, claim() {} },
-        resumeDir: join(profile, 'resume'),
+        checkpoint: new TransferCheckpoint(join(profile, 'resume'), job.id),
         refresh() {},
         bandwidth: new Bandwidth(() => 0),
         live: new LivePauses(
@@ -252,8 +265,8 @@ try {
     for (let attempt = 0; ; attempt++) {
       path = join(profile, 'original-' + attempt + '.flac')
       try {
-        const saved = await save()
-        assert.equal(typeof saved === 'string' ? saved : saved.ext, '.flac')
+        const { ext } = await save()
+        assert.equal(ext, '.flac')
         break
       } catch (e) {
         console.log('传输中断', job.phase, job.bytes, job.checkpointBytes, e.name, e.cause?.code)
@@ -328,6 +341,7 @@ try {
   const original = readFileSync(path)
   assert.equal(original.length, size)
   assert.equal(createHash('sha1').update(original).digest('hex'), sha1)
+  if (noise) assert.equal(payloadHash(original), commonsSignal.frames)
   const { format } = await parseFile(path)
   assert.equal(format.lossless, true)
   assert.equal(format.container, 'FLAC')

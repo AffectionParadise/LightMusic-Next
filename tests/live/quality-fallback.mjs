@@ -9,6 +9,7 @@ import { parseBuffer } from 'music-metadata'
 import { createServer } from 'vite'
 import { mediaRuntime } from '../../src/main/playback/mediaRuntime.ts'
 import { nativeSample } from '../helpers/native-samples.mjs'
+import { commonsSignal } from '../fixtures/commons.ts'
 
 const preferences = ['hires', 'atmosphere', 'master']
 const tiers = [128000, 192000, 320000, 999000, ...preferences]
@@ -43,15 +44,7 @@ const reason = (e) =>
 const report = (fields) => console.log(JSON.stringify(fields))
 // 短噪声用于对照网络吞吐，不替代高解析原件的实测。
 const wm = values.noise
-  ? {
-      id: '59543465',
-      term: 'noise',
-      hash: '311dad291d36d384488df7ac601310dd1a09a9f7',
-      size: 814528,
-      bits: 16,
-      hz: 44100,
-      tier: 999000
-    }
+  ? commonsSignal
   : {
       id: '28518560',
       term: 'Goldberg Variations BWV 988 05 Variatio 4 a 1 Clav.flac',
@@ -161,7 +154,9 @@ try {
   const { resolveMedia } = await load('services/media/mediaSources')
   const { requireSource } = await load('services/sources/registry')
   const { transfer } = await load('main/downloads/downloadTransfer')
-  const { Bandwidth, readFormat } = await load('main/downloads/transferPolicy')
+  const { Bandwidth } = await load('main/downloads/transferPolicy')
+  const { readFormat } = await load('main/downloads/downloadInspection')
+  const { TransferCheckpoint } = await load('main/downloads/transferCheckpoint')
   const { LivePauses } = await load('main/downloads/livePauses')
   const { defaults } = await load('shared/model')
   const { channels } = await load('shared/sources')
@@ -194,7 +189,7 @@ try {
       })
       const t = rows.find((r) => r.remote?.id === wm.id + '_' + wm.hash)
       assert.equal(t?.remote?.fileSize, wm.size)
-      if (values.noise) assert.equal(t.title, '340 nK Black Noise')
+      if (values.noise) assert.equal(t.title, wm.title)
       report({ source, page: wm.id, bytes: wm.size })
       return { t, download: true }
     }
@@ -267,7 +262,7 @@ try {
         prefs,
         signal,
         file: { path, claim() {} },
-        resumeDir: join(profile, 'resume'),
+        checkpoint: new TransferCheckpoint(join(profile, 'resume'), job.id),
         refresh() {},
         bandwidth: new Bandwidth(() => 0),
         live: new LivePauses(
@@ -294,15 +289,17 @@ try {
           }),
           (e) => interrupted.signal.aborted && e.name === 'AbortError'
         )
-        assert.ok(job.checkpointBytes > 0 && job.checkpointBytes < wm.size)
+        assert.ok(job.checkpointBytes > 0 && job.checkpointBytes < wm.size, '未写入有效断点')
         report({ source: t.source, level, checkpoint: job.checkpointBytes })
         rmSync(path, { force: true })
       }
+      // 成功接续会清除任务上的断点，须在重新取流前保留实际已写入的长度。
+      const savedPrefix = job.checkpointBytes
       const result = await transfer(t, options)
       if (t.source === 'WM') {
         assert.ok(await readFormat(job, path, result.format))
         if (values.resume) {
-          assert.ok(job.resumedBytes > 0)
+          assert.equal(job.resumedBytes, savedPrefix, '续传起点与已核验的断点不一致')
           report({ source: t.source, level, resumed: job.resumedBytes })
         }
       }
