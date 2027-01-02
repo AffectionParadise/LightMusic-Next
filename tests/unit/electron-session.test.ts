@@ -115,6 +115,28 @@ it('退出请求仅在资料清单读取之后、调用关闭之前通知一次'
   expect(order).toEqual(process.platform === 'win32' ? ['metrics', 'request', 'close'] : ['request', 'close'])
 })
 
+it.runIf(process.platform === 'win32')('退出清单仅按精确服务名区分视频采集、音频与网络进程', async () => {
+  const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
+  const getAppMetrics = () => [
+    'video_capture.mojom.VideoCaptureService', 'network.mojom.NetworkService', 'audio.mojom.AudioService',
+    'Video Capture', 'video_capture.mojom.VideoCaptureService'
+  ].map((serviceName, i) => ({ pid: 999900 + i, type: i === 4 ? 'Tab' : 'Utility', serviceName }))
+  const observed = vi.fn()
+  const missing = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(Error(), { code: 'ESRCH' }) })
+  try {
+    const session = ownApplication({
+      process: () => child, context: () => new EventEmitter(),
+      evaluate: (read: (arg: object) => unknown) => read({ app: { getAppMetrics } }),
+      close: async () => { child.emit('close', 0) }
+    }, { beforeClose: observed })
+    await session.close()
+    expect(observed.mock.calls[0][0].map((item: { type: string }) => item.type)).toEqual(
+      ['VideoCapture', 'Network', 'Audio', 'Utility', 'Tab'])
+  } finally {
+    missing.mockRestore()
+  }
+})
+
 it('退出观察失败仍正常关闭应用并保留诊断错误', async () => {
   const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null })
   const close = vi.fn(async () => { child.emit('close', 0) })
@@ -251,7 +273,7 @@ it('只持有本轮实例句柄，进程号复用时不跟踪新进程，退出�
   const close = vi.fn()
   const open = vi.fn((pid: number) => pid)
   const poll = vi.fn().mockReturnValueOnce(258).mockReturnValueOnce(0).mockReturnValue(258)
-  const waits = processWaits({ open, created: () => 10.6, poll, close })
+  const waits = processWaits({ open, timing: () => ({ created: 10.6 }), poll, close })
   const child = { pid: 999991, creationTime: 10 }
   const reused = { pid: 999992, creationTime: 1 }
   waits.capture([child, child, reused, { pid: 999993, creationTime: 11 }, { pid: process.pid, creationTime: 10 }])
@@ -269,8 +291,8 @@ it('只持有本轮实例句柄，进程号复用时不跟踪新进程，退出�
 
 it('无法读取创建时间或等待状态时不能误报进程退出', () => {
   const close = vi.fn()
-  const created = vi.fn().mockReturnValueOnce(undefined).mockReturnValue(10)
-  const waits = processWaits({ open: (pid: number) => pid, created, poll: () => 0xffffffff, close })
+  const timing = vi.fn().mockReturnValueOnce(undefined).mockReturnValue({ created: 10 })
+  const waits = processWaits({ open: (pid: number) => pid, timing, poll: () => 0xffffffff, close })
   waits.capture([{ pid: 999991, creationTime: 10 }, { pid: 999992, creationTime: 10 }])
   expect(close.mock.calls).toEqual([[999991]])
   expect(waits.read(999991)).toBe('unknown')
@@ -283,9 +305,13 @@ it('只在原句柄就绪时读退出时间，共享清理先读到也要保留�
   const events: string[] = []
   let time = 1000
   const api = {
-    open: () => 17, created: () => 1,
+    open: () => 17,
     poll: () => time < 1900 ? 258 : 0,
-    exitTime: () => { events.push('exit'); return 1250.5 },
+    timing: (_handle: number, exited: boolean) => {
+      if (!exited) return { created: 1, cpu: 800.5 }
+      events.push('exit')
+      return { exit: 1250.5, cpu: 831.75 }
+    },
     close: () => events.push('close')
   }
   const waits = processWaits(api, () => ({ wall: time, tick: time - 1000 }))
@@ -299,8 +325,31 @@ it('只在原句柄就绪时读退出时间，共享清理先读到也要保留�
   await waitForProcesses([item], waits.read)
   waits.dispose()
   expect(waits.read(item.pid)).toBe('gone')
-  expect(waits.signalDelay(item.pid)).toEqual([549, 651])
+  expect(waits.diagnostics(item.pid)).toEqual({ exitToSignalMs: [549, 651], cpuMs: 31 })
   expect(events).toEqual(['exit', 'close'])
+})
+
+it.each([0, 5, 0xc0000005, undefined])('只在原句柄就绪后读一次实际退出码 %s，读取失败也能回收', value => {
+  const close = vi.fn()
+  const exitCode = vi.fn(() => {
+    if (value === undefined) throw Error('退出码不可读')
+    return value
+  })
+  const waits = processWaits({
+    open: () => 22, timing: () => ({ created: 1, exit: 1, cpu: 3 }),
+    poll: vi.fn().mockReturnValueOnce(258).mockReturnValue(0), exitCode, close
+  }, () => ({ wall: 1, tick: 1 }))
+  const pid = 999993
+  waits.capture([{ pid, creationTime: 1 }])
+  expect(waits.read(pid)).toBe('active')
+  expect(exitCode).not.toHaveBeenCalled()
+  expect(waits.read(pid)).toBe('gone')
+  waits.dispose()
+  expect(waits.diagnostics(pid).exitCode).toBe(value)
+  expect(waits.diagnostics(pid).cpuMs).toBe(0)
+  expect(exitCode).toHaveBeenCalledExactlyOnceWith(22)
+  expect(exitCode).toHaveBeenCalledBefore(close)
+  expect(close).toHaveBeenCalledOnce()
 })
 
 it('退出时间不可读、晚于观察或发生系统校时时不推断阻塞耗时，不影响句柄回收', () => {
@@ -308,10 +357,11 @@ it('退出时间不可读、晚于观察或发生系统校时时不推断阻塞�
     let done = false
     const close = vi.fn()
     const waits = processWaits({
-      open: () => 17, created: () => 1, poll: () => done ? 0 : 258,
-      exitTime: () => {
+      open: () => 17, poll: () => done ? 0 : 258, exitCode: () => 17,
+      timing: (_handle: number, exited: boolean) => {
+        if (!exited) return { created: 1, cpu: 40 }
         if (fault === 'failed') throw Error('无法取得时间')
-        return fault === 'future' ? 4000 : 1100
+        return { exit: fault === 'future' ? 4000 : 1100, cpu: 20 }
       }, close
     }, () => {
       if (fault === 'clock') throw Error('无法读取时钟')
@@ -321,7 +371,7 @@ it('退出时间不可读、晚于观察或发生系统校时时不推断阻塞�
     if (fault !== 'first') expect(waits.read(999992)).toBe('active')
     done = true
     expect(waits.read(999992)).toBe('gone')
-    expect(waits.signalDelay(999992)).toBeUndefined()
+    expect(waits.diagnostics(999992)).toEqual({ exitCode: 17 })
     waits.dispose()
     expect(close).toHaveBeenCalledOnce()
   }

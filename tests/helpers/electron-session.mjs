@@ -54,7 +54,8 @@ async function childProcesses(app) {
     return await Promise.race([
       app.evaluate(({ app }) => app.getAppMetrics().map(({ pid, type, creationTime, serviceName }) => {
         const service = serviceName === 'network.mojom.NetworkService' ? 'Network'
-          : serviceName === 'audio.mojom.AudioService' ? 'Audio' : undefined
+          : serviceName === 'audio.mojom.AudioService' ? 'Audio'
+          : serviceName === 'video_capture.mojom.VideoCaptureService' ? 'VideoCapture' : undefined
         return { pid, type: type === 'Utility' && service ? service : type, creationTime }
       })),
       new Promise(resolve => { timer = setTimeout(() => resolve([]), 1500) })
@@ -179,7 +180,7 @@ export function ownApplication(app, { beforeClose, afterClose, traceProcesses } 
     waits.capture(processes)
     // 释放句柄、获取清单期间仍可能意外断开。等到真正要发起退出时才通知观察者。
     // 观察者只能同步记录，不能阻止正常退出或改写用于检查残留的清单。
-    try { beforeClose?.(processes.map(item => ({ ...item })), waits.read, waits.signalDelay) }
+    try { beforeClose?.(processes.map(item => ({ ...item })), waits.read, waits.diagnostics) }
     catch (error) { failures.push(error) }
     // 渲染端连接断开后 Playwright 的 close() 可能直接返回。先经主进程要求应用正常退出。
     if (state.contextClosed) {

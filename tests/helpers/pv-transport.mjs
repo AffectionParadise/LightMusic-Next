@@ -45,7 +45,7 @@ function inputAction(phase, method, message) {
 
 // 只在追踪模式保留尚未完成的命令头。最后发出的命令可能早已收到回复，不能用它推断阻塞点。
 function watchCommands(ws, { phase, report }) {
-  const targets = new Map(), pending = new Map()
+  const targets = new Map(), retired = new Map(), pending = new Map()
   let inputs = 0
   let sent = 0, replies = 0, evicted = 0, peak = 0, lastReply, receivedAt
   // Target 事件可能由父会话转发。只在关闭与崩溃时查找当前目标，不能把父页面当成出错的子帧。
@@ -77,12 +77,20 @@ function watchCommands(ws, { phase, report }) {
       if (typeof id !== 'string') return
       if (method === 'Target.attachedToTarget') {
         const type = params.targetInfo?.type
+        retired.delete(id)
         targets.set(id, {
           id: params.targetInfo?.targetId, type: type === 'iframe' || type === 'page' ? type : 'other', detached: false
         })
       } else {
         const target = targets.get(id)
-        if (target) target.detached = true
+        if (target) {
+          target.detached = true
+          // 驱动可能在收到分离通知之后才发出 Page.enable。短暂保留类型，不延用旧目标编号。
+          if (id.length <= 128) {
+            if (retired.size >= 64) retired.delete(retired.keys().next().value)
+            retired.set(id, { type: target.type, detached: true })
+          }
+        }
         if (target?.type === 'page') report({ event: 'page-detached' })
         targets.delete(id)
       }
@@ -122,7 +130,7 @@ function watchCommands(ws, { phase, report }) {
     // 保留发出时的对象，避免复用标识后将旧回复归给新文档。丢失的回复不能无限占用记录。
     // 当前驱动把会话放在命令末尾。只看尾部，避免解析截图、执行脚本和按键内容。
     const sessionId = /,"sessionId":"([^"\\]{1,128})"\}$/.exec(message.slice(-160))?.[1]
-    const target = targets.get(sessionId)
+    const target = targets.get(sessionId) ?? retired.get(sessionId)
     if (pending.size >= 256) {
       pending.delete(pending.keys().next().value)
       evicted++
@@ -152,6 +160,7 @@ function watchCommands(ws, { phase, report }) {
   ws.once('close', () => {
     ws.off('message', receive)
     targets.clear()
+    retired.clear()
     pending.clear()
   })
   return { remember, snapshot }
@@ -218,7 +227,8 @@ export function watchPvSocket(socket, record, trace) {
 
 // 跨进程时间使用上下界。负值保留断开早于退出通知的情况，缺任一端时不推断。
 function elapsedRange(from, to) {
-  if (from && to) return [Math.floor(to.earliest - from.latest), Math.ceil(to.latest - from.earliest)]
+  if (from && to && [from.earliest, from.latest, to.earliest, to.latest].every(Number.isFinite))
+    return [Math.floor(to.earliest - from.latest), Math.ceil(to.latest - from.earliest)]
 }
 
 export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSON.stringify(line))) {
@@ -226,7 +236,8 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   const seen = new Set()
   let phase = 'launch', interruption, rendererCode
   let requestTime, earlyQuit
-  let intent, accepted, willQuit, jsExit, launcherEnd, windowClose, failure
+  let intent, accepted, willQuit, jsExit, launcherEnd, browserEnd, stderrEnd, windowClose, failure
+  let pageDetached, pageClosed, contextClosed, pageCrashed, closeCommand
   const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
   function point() {
@@ -242,7 +253,17 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
     request.once('upgrade', (response, socket) => {
       if (!['127.0.0.1', '::1'].includes(socket.remoteAddress)) return
       if (seen.has(side)) ambiguous = true
-      const trace = verbose && side === 'renderer' && { phase: () => phase, report: detail => report(side, detail) }
+      const trace = verbose && side === 'renderer' && {
+        phase: () => phase,
+        report(detail) {
+          // 页面会话可能先于整个调试连接消失。子帧卸载和子帧崩溃都不能算整页中断。
+          if (detail.event === 'page-detached') pageDetached ??= point()
+          if (detail.target === 'page' && ['Inspector.targetCrashed', 'Target.targetCrashed'].includes(detail.event))
+            pageCrashed ??= point()
+          if (detail.event === 'close-command' && ['page', 'browser'].includes(detail.target)) closeCommand ??= point()
+          report(side, detail)
+        }
+      }
       const supported = watchPvSocket(socket, detail => {
         // 主进程调试端可以先主动关闭，不能用它代替渲染端的首个传输事件。
         if (verbose) ended[side] ??= { ...point(), event: detail.event, source: detail.source, code: detail.code, phase }
@@ -272,11 +293,16 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
           (!requestTime || interval?.latest < requestTime.earliest)) earlyQuit ??= event
       if (event === 'quit-intent') intent ??= interval
       if (event === 'window close') windowClose ??= interval
+      if (event === 'page-closed') pageClosed ??= point()
+      if (event === 'context-closed') contextClosed ??= point()
       if (event === 'quit-accepted') accepted ??= interval
       if (event === 'will-quit') willQuit ??= interval
       // Electron 触发 JavaScript 的退出回调后，原生主进程与控制连接仍可能存活。
       if (/^process-exit \d+$/.test(event)) jsExit ??= interval
       if (event === 'launcher-exit') launcherEnd ??= point()
+      // 启动壳和 Electron 主进程均已退出时，继承的管道和调试连接仍可能在其他进程内保持打开。
+      if (event === 'process-gone Browser') browserEnd ??= interval
+      if (event === 'stderr-end') stderrEnd ??= point()
       report('lifetime', { event, ...interval })
     },
     summarizeExit() {
@@ -289,6 +315,11 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         rendererPhase: rendererEnd?.phase, firstCode: rendererEnd?.code, webSocketCode: rendererCode, earlyQuit,
         mainToFailureMs: elapsedRange(main, failure),
         rendererToFailureMs: elapsedRange(rendererEnd, failure),
+        pageDetachedToFailureMs: elapsedRange(pageDetached, failure),
+        pageClosedToFailureMs: elapsedRange(pageClosed, failure),
+        contextClosedToFailureMs: elapsedRange(contextClosed, failure),
+        pageCrashedToFailureMs: elapsedRange(pageCrashed, failure),
+        closeCommandToFailureMs: elapsedRange(closeCommand, failure),
         windowCloseToFailureMs: elapsedRange(windowClose, failure),
         intentToFailureMs: elapsedRange(intent, failure),
         requestToMainMs: elapsedRange(requestTime, main),
@@ -299,6 +330,9 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         willQuitToJsExitMs: elapsedRange(willQuit, jsExit),
         jsExitToRendererMs: elapsedRange(jsExit, rendererEnd),
         willQuitToRendererMs: elapsedRange(willQuit, rendererEnd),
+        browserToRendererMs: elapsedRange(browserEnd, rendererEnd),
+        browserToStderrMs: elapsedRange(browserEnd, stderrEnd),
+        stderrToRendererMs: elapsedRange(stderrEnd, rendererEnd),
         rendererToLauncherMs: elapsedRange(rendererEnd, launcherEnd)
       })
     },

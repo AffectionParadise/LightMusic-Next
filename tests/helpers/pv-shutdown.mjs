@@ -1,7 +1,7 @@
 // Windows 报告的是启动壳、应用和多个子进程。仅探测当前测试实例提供的进程，
 // 时间区间表示两次观察之间的变化，不把管道到达时刻当成操作系统退出时刻。
-export function pvProcessTimeline(wire, processes, probe, signalDelay) {
-  const roles = new Set(['Browser', 'GPU', 'Tab', 'Utility', 'Network', 'Audio', 'Zygote'])
+export function pvProcessTimeline(wire, processes, probe, diagnostics) {
+  const roles = new Set(['Browser', 'GPU', 'Tab', 'Utility', 'Network', 'Audio', 'VideoCapture', 'Zygote'])
   const pending = new Map()
   for (const { pid, type } of processes) {
     if (!Number.isSafeInteger(pid) || pid < 1 || pid === process.pid || pending.has(pid)) continue
@@ -20,8 +20,12 @@ export function pvProcessTimeline(wire, processes, probe, signalDelay) {
       // 清单到达前进程可能已经退出。未亲眼观察到存活时不能推算离开的下界。
       const earliest = result === 'gone' ? row.last : undefined
       const interval = { earliest, latest: Math.ceil(wire.elapsed()) }
-      const delay = result === 'gone' && signalDelay?.(pid)
-      if (delay) interval.exitToSignalMs = delay
+      if (result === 'gone') {
+        const details = diagnostics?.(pid)
+        if (details?.exitToSignalMs) interval.exitToSignalMs = details.exitToSignalMs
+        if (details?.exitCode !== undefined) interval.exitCode = details.exitCode
+        if (details?.cpuMs !== undefined) interval.cpuMs = details.cpuMs
+      }
       wire.lifecycle('process-' + result + ' ' + row.role, interval)
     }
     return pending.size
@@ -48,11 +52,11 @@ export function pvShutdown(wire, trace) {
       complete = true
       wire.mark('release-handles')
     },
-    beforeClose(processes, read, signalDelay) {
+    beforeClose(processes, read, diagnostics) {
       requested = true
       wire.mark('cleanup')
       if (!trace || !processes.length) return
-      sample = pvProcessTimeline(wire, processes, read, signalDelay)
+      sample = pvProcessTimeline(wire, processes, read, diagnostics)
       sample()
       timer = setInterval(() => {
         if (!sample()) clearInterval(timer)

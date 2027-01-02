@@ -211,6 +211,11 @@ test('主页面会话报告子帧关闭与崩溃时按目标归属，卸载后�
     [['iframe', 5], ['unknown', 5]])
   assert.equal(log.find(e => e.event === 'Inspector.targetCrashed').target, 'page')
   assert.equal(log.find(e => e.event === 'Inspector.detached').reason, 'replaced_with_devtools')
+  wire.mark('diagnosis')
+  wire.summarizeExit()
+  const summary = log.find(e => e.event === 'exit-summary')
+  assert.ok(summary.pageCrashedToFailureMs[0] >= 0)
+  assert.equal(summary.closeCommandToFailureMs, undefined)
   assert.doesNotMatch(JSON.stringify(log), /目标-|会话-|不记录/)
   wire.verify()
 })
@@ -261,6 +266,50 @@ test('追踪模式按发出时的目标区分已卸载子帧和主页面，迟�
   ])
   assert.doesNotMatch(JSON.stringify(log), /旧子帧|未知目标|不记录/)
   assert.equal(wire.canRecover(), false)
+  wire.verify()
+})
+
+test('分离通知之后才发出的子帧命令仍有归属，重用标识时只影响后续命令', async t => {
+  const { wire, renderer: { peer, client, closed }, log } = await fixture(t)
+  const sessionId = '临时子帧'
+  const attach = type => transfer(peer, client, {
+    method: 'Target.attachedToTarget', params: { sessionId, targetInfo: { type } }
+  })
+  await attach('iframe')
+  await transfer(peer, client, { method: 'Target.detachedFromTarget', params: { sessionId } })
+  await transfer(client, peer, { id: 1, method: 'Page.enable', sessionId })
+  await attach('page')
+  await transfer(client, peer, { id: 2, method: 'Page.enable', sessionId })
+  wire.mark('diagnosis')
+  client.terminate()
+  await closed
+  wire.summarizeExit()
+  const commands = log.find(e => e.commands)?.commands
+  assert.equal(commands.detached, 1)
+  assert.deepEqual(commands.oldest.map(e => [e.target, e.detached]), [['iframe', true], ['page', false]])
+  assert.equal(log.find(e => e.event === 'exit-summary').pageDetachedToFailureMs, undefined)
+  assert.doesNotMatch(JSON.stringify(log), /临时子帧/)
+})
+
+test('页面已分离但控制连接尚存时独立记录关闭命令和页面事件，不将子帧崩溃记到页面', async t => {
+  const { wire, renderer: { peer, client }, log } = await fixture(t)
+  for (const type of ['iframe', 'page']) {
+    await transfer(peer, client, { method: 'Target.attachedToTarget', params: { sessionId: type, targetInfo: { type } } })
+  }
+  await transfer(peer, client, { method: 'Inspector.targetCrashed', sessionId: 'iframe' })
+  await transfer(client, peer, { id: 1, method: 'Page.close', sessionId: 'page' })
+  await transfer(peer, client, { method: 'Target.detachedFromTarget', params: { sessionId: 'page' } })
+  wire.lifecycle('page-closed')
+  wire.mark('diagnosis')
+  wire.lifecycle('context-closed')
+  wire.summarizeExit()
+  const summary = log.find(e => e.event === 'exit-summary')
+  assert.ok(summary.closeCommandToFailureMs[0] >= 0)
+  assert.ok(summary.pageDetachedToFailureMs[0] >= 0)
+  assert.ok(summary.pageClosedToFailureMs[0] >= 0)
+  assert.ok(summary.contextClosedToFailureMs[1] <= 0)
+  assert.equal(summary.pageCrashedToFailureMs, undefined)
+  assert.equal(summary.rendererEvent, undefined)
   wire.verify()
 })
 
@@ -417,7 +466,7 @@ test('进程观察限定本实例且不输出标识，无法读取不当作退�
     return pid === 1234567 && round ? 'gone' : 'active'
   }, pid => {
     assert.equal(pid, 1234567)
-    return [10, 15]
+    return { exitToSignalMs: [10, 15] }
   })
   time = 51
   assert.equal(sample(), 2)
@@ -432,6 +481,22 @@ test('进程观察限定本实例且不输出标识，无法读取不当作退�
     { event: 'process-unknown Other', earliest: undefined, latest: 51 },
     { event: 'process-gone GPU', earliest: 51, latest: 99, exitToSignalMs: [10, 15] },
     { event: 'process-active Utility', earliest: undefined, latest: 126 }
+  ])
+})
+
+test('视频采集与通用服务各自报告退出码，未就绪的进程不读取退出码', () => {
+  const readings = [], records = []
+  const wire = { elapsed: () => 20, lifecycle: (event, range) => records.push({ event, ...range }) }
+  const processes = ['VideoCapture', 'Utility', 'Network'].map((type, i) => ({ type, pid: 995500 + i }))
+  pvProcessTimeline(wire, processes, pid => pid === 995502 ? 'active' : 'gone', pid => {
+    readings.push(pid)
+    return { exitCode: pid === 995500 ? 0 : 17, cpuMs: 0, pid }
+  })(true)
+  assert.deepEqual(readings, [995500, 995501])
+  assert.equal(records[1].cpuMs, 0)
+  assert.doesNotMatch(JSON.stringify(records), /99550/)
+  assert.deepEqual(records.slice(1).map(e => [e.event, e.exitCode]), [
+    ['process-gone VideoCapture', 0], ['process-gone Utility', 17], ['process-active Network', undefined]
   ])
 })
 
@@ -454,6 +519,27 @@ test('退出汇总按进程内时钟和已校准的主进程事件计算，保�
   assert.ok(result.windowCloseToFailureMs[1] <= -100)
   assert.equal(result.mainToFailureMs, undefined)
   assert.equal(result.rendererToLauncherMs, undefined)
+})
+
+test('主进程、启动壳、错误管道和渲染控制连接分别计时，进程采样不完整时保留未知', async t => {
+  for (const known of [true, false]) {
+    const { wire, renderer, log } = await fixture(t)
+    wire.mark('cleanup')
+    wire.lifecycle('launcher-exit')
+    renderer.client.terminate()
+    await renderer.closed
+    wire.lifecycle('stderr-end')
+    // 模拟较迟送达的进程快照。缺少上一次存活读数时，不把观察上界当成就绪时刻。
+    wire.lifecycle('process-gone Browser', { earliest: known ? -120 : undefined, latest: -100 })
+    wire.summarizeExit()
+    const result = log.find(e => e.event === 'exit-summary')
+    assert.ok(result.rendererToLauncherMs[1] <= 0)
+    assert.ok(result.stderrToRendererMs[1] <= 0)
+    for (const range of [result.browserToRendererMs, result.browserToStderrMs]) {
+      if (known) assert.ok(range[0] >= 100 && range[1] >= range[0] + 20)
+      else assert.equal(range, undefined)
+    }
+  }
 })
 
 test('退出耗时分开计算请求、保存放行、窗口退出和原生等待，迟到的通知不按接收顺序相减', async t => {

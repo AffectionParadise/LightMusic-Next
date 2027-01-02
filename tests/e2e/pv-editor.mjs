@@ -155,8 +155,14 @@ async function open(song = 'PV 0', waitForAudio = true) {
   }
   await using element = await field.elementHandle()
   const frame = await element.contentFrame()
+  // 两次等待可能给出相同的超时信息。沿用各自的时限，只记录实际到达的阶段。
+  wire.lifecycle('editor-frame-attached')
   await frame.waitForFunction(() => window.J?.ui?.plan)
-  if (waitForAudio) await frame.waitForFunction(() => window.J.ui.audio?.buffer)
+  wire.lifecycle('editor-plan-ready')
+  if (waitForAudio) {
+    await frame.waitForFunction(() => window.J.ui.audio?.buffer)
+    wire.lifecycle('editor-audio-ready')
+  }
   if (trace) await observePvInput(frame)
   return frame
 }
