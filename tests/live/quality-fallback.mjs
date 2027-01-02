@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { setTimeout as delay } from 'node:timers/promises'
 import { parseBuffer } from 'music-metadata'
 import { createServer } from 'vite'
 import { mediaRuntime } from '../../src/main/playback/mediaRuntime.ts'
@@ -109,15 +110,17 @@ async function inspect(bytes, t, label) {
 }
 
 // 连接超时或断开可重新校验许可后重试，每次保留失败原因。限制、身份错误和文件校验失败均不重试。
-async function retryConnection(source, task) {
+async function retryConnection(source, task, phase, deadline) {
   for (let attempt = 0; ; attempt++) {
     const start = performance.now()
     try {
-      return await task()
+      deadline?.throwIfAborted()
+      return await task(attempt)
     } catch (e) {
       const code = reason(e)
       if (
         source !== 'WM' ||
+        deadline?.aborted ||
         attempt >= 2 ||
         performance.now() - start >= 120000 ||
         ![
@@ -130,8 +133,8 @@ async function retryConnection(source, task) {
         ].includes(code)
       )
         throw e
-      report({ source, retry: attempt + 1, code })
-      await new Promise((done) => setTimeout(done, 1000 * (attempt + 1)))
+      report({ source, phase, retry: attempt + 1, code, elapsedMs: Math.round(performance.now() - start) })
+      await delay(1000 * (attempt + 1), undefined, { signal: deadline })
     }
   }
 }
@@ -241,8 +244,7 @@ try {
     return candidates
   }
 
-  async function read(t, level, purpose) {
-    const signal = timeout(120000)
+  async function read(t, level, purpose, attempt, resume, signal = timeout(120000)) {
     if (purpose === 'play') {
       const r = await stream(t, null, signal, level, purpose, true, false)
       assert.equal(deliveredSource(t, r), t.source)
@@ -250,9 +252,9 @@ try {
       const bytes = Buffer.from(await r.arrayBuffer())
       return { bytes, label }
     }
-    const id = t.source + '-' + level
-    const path = join(profile, id + '.part')
-    const job = { id, originalSource: t.source }
+    // 计划取消前的网络失败不能充当断点。确认过断点后重试同一任务，仍由传输层核验磁盘和远端版本。
+    const job = resume?.saved ? { ...resume.saved } : { id: t.source + '-' + level + '-' + attempt, originalSource: t.source }
+    const path = join(profile, job.id + '.part')
     const prefs = { ...defaults, javaResolvers: false, downloadSwitch: false }
     if (t.video) prefs.mvDownloadQuality = level
     else prefs.downloadQuality = level
@@ -270,7 +272,7 @@ try {
           () => {}
         )
       }
-      if (values.resume) {
+      if (resume && !resume.saved) {
         // 在传输管理器已写出前缀后模拟取消。两次取流共享原有的 120 秒限时。
         const interrupted = new AbortController()
         let received = 0
@@ -281,21 +283,39 @@ try {
           }
           received += size
         }
-        await assert.rejects(
-          transfer(t, {
+        // 仅认可本轮主动取消。首包或正文先超时时保留原错误，让外层按连接策略判断。
+        try {
+          await transfer(t, {
             ...options,
             signal: AbortSignal.any([signal, interrupted.signal]),
             bandwidth: { take: abort }
-          }),
-          (e) => interrupted.signal.aborted && e.name === 'AbortError'
-        )
+          })
+          assert.fail('未在传输过程中触发计划取消')
+        } catch (error) {
+          signal.throwIfAborted()
+          if (!interrupted.signal.aborted || error.name !== 'AbortError') {
+            report({ source: t.source, phase: 'checkpoint', code: reason(error), received, written: job.bytes })
+            throw error
+          }
+        }
         assert.ok(job.checkpointBytes > 0 && job.checkpointBytes < wm.size, '未写入有效断点')
+        resume.saved = { ...job }
         report({ source: t.source, level, checkpoint: job.checkpointBytes })
         rmSync(path, { force: true })
       }
       // 成功接续会清除任务上的断点，须在重新取流前保留实际已写入的长度。
       const savedPrefix = job.checkpointBytes
-      const result = await transfer(t, options)
+      const result = await transfer(t, options).catch(async error => {
+        // 原流可能在再次超时前写入了更多数据。只有从原断点起步且磁盘重新校验过，才更新下次预期。
+        const bytes = job.checkpointBytes
+        if (resume?.saved && job.resumedBytes === savedPrefix && bytes > savedPrefix) {
+          assert.ok(bytes < wm.size)
+          assert.equal(await options.checkpoint.range(), 'bytes=' + bytes + '-')
+          resume.saved = { ...job }
+          report({ source: t.source, level, resumed: savedPrefix, checkpoint: bytes })
+        }
+        throw error
+      })
       if (t.source === 'WM') {
         assert.ok(await readFormat(job, path, result.format))
         if (values.resume) {
@@ -313,7 +333,7 @@ try {
   }
 
   async function exercise(source) {
-    const sample = await retryConnection(source, () => fixture(source))
+    const sample = await retryConnection(source, () => fixture(source), 'catalogue')
     if (!sample) return
     const { t, f, download } = sample
     const matched = new Map()
@@ -347,12 +367,13 @@ try {
       for (const level of t.video ? [1080] : selected) {
         const expected = candidates.has(level) ? level : tiers.filter((tier) => candidates.has(tier)).at(-1)
         const row = { source, purpose, level, expected }
-        let started
+        const started = performance.now()
+        // 断点建立、重新获取许可、续传及其退避共用 120 秒，不能通过重试重置计时。
+        const resume = values.resume ? {} : undefined
+        const deadline = resume ? timeout(120000) : undefined
         try {
-          const { bytes, label } = await retryConnection(source, () => {
-            started = performance.now()
-            return read(t, level, purpose)
-          })
+          const { bytes, label } = await retryConnection(source,
+            attempt => read(t, level, purpose, attempt, resume, deadline), purpose, deadline)
           row.elapsedMs = Math.round(performance.now() - started)
           row.label = label
           Object.assign(row, await inspect(bytes, t, label))

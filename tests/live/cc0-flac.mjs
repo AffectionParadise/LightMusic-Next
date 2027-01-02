@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer as createHttpServer } from 'node:http'
 import { once } from 'node:events'
-import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import { basename, join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
@@ -12,6 +13,7 @@ import { _electron as electron } from 'playwright'
 import { createServer } from 'vite'
 import { bundledMediaEnv } from '../../src/main/playback/mediaRuntime.ts'
 import { commonsSignal } from '../fixtures/commons.ts'
+import { ownApplication } from '../helpers/electron-session.mjs'
 import { payloadHash } from '../reference/download-reference.mjs'
 
 const noise = process.argv.includes('--noise')
@@ -69,10 +71,10 @@ async function player() {
   const args = [entry, '--mute-audio', '--user-data-dir=' + profile]
   if (isolatedOutput) args.push('--disable-audio-output')
   console.log('Electron 输出', isolatedOutput ? '隔离设备' : '静音')
-  app = await electron.launch({
+  app = ownApplication(await electron.launch({
     args,
     env: { ...process.env, LIGHTMUSIC_PROFILE: profile }
-  })
+  }))
   const window = await app.firstWindow()
   await window.locator('audio').waitFor({ state: 'attached' })
   return window
@@ -415,7 +417,11 @@ try {
   }
 } finally {
   globalThis.fetch = request
-  await app?.close()
-  await server?.close()
-  rmSync(profile, { recursive: true, force: true, maxRetries: 3 })
+  // 等待本次播放器及网络子进程退出，再释放资料目录。退出未确认时保留现场。
+  try {
+    await app?.close()
+  } finally {
+    await server?.close()
+  }
+  await rm(profile, { recursive: true, force: true, maxRetries: 3 })
 }
