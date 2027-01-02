@@ -6,6 +6,7 @@ import { extname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseFile } from 'music-metadata'
 import { _electron as electron } from 'playwright'
+import catalog from '../../src/shared/catalog.json' with { type: 'json' }
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
@@ -19,7 +20,7 @@ import { delayFirstSignal, installPaintDelay, simulateBusySignal, verifyPaintDel
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
 import { glassTestCover, observeGlassCover, verifyGlassCover } from '../helpers/folium-cover.mjs'
-import { watchExclusiveSink, watchTapDelivery } from '../helpers/folium-output.mjs'
+import { watchExclusiveSink, watchTapDelivery, watchStyleReturn } from '../helpers/folium-output.mjs'
 
 const args = process.argv.slice(2)
 const files = args.filter(name => !name.startsWith('--'))
@@ -28,7 +29,7 @@ const load = args.includes('--load')
 const exclusive = args.includes('--exclusive')
 const endpoint = args.includes('--endpoint')
 const actionsOnly = args.includes('--actions-only')
-if (endpoint) assert.ok(exclusive && !actionsOnly, '端点周期诊断需要真实独占整曲')
+if (endpoint) assert.ok(exclusive, '端点周期诊断需要真实独占输出')
 if (actionsOnly) assert.ok(full, '单独复测交互仍需两首本地歌曲')
 if (exclusive) assert.ok(full && process.platform === 'win32', '独占验收需要 Windows 和两首本地歌曲')
 assert.ok(full || files.length === 0 && !load)
@@ -41,7 +42,8 @@ const skew = args.includes('--stall-skew')
 const extended = args.includes('--stall-long')
 const busy = args.includes('--stall-busy')
 const stall = skew || extended || busy || args.includes('--stall')
-const trace = args.find(arg => ['--trace-stage', '--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
+const trace = args.find(arg => ['--trace-pcm', '--trace-stage', '--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
+if (trace === '--trace-pcm') assert.ok(endpoint, '采集延迟追踪需要 --endpoint')
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
@@ -285,7 +287,7 @@ try {
     const ended = () => w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
       { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
     let initial
-    if (trace === '--trace-start' || trace === '--trace-whole' || trace === '--trace-stall' || trace === '--trace-stage') {
+    if (['--trace-start', '--trace-whole', '--trace-stall', '--trace-stage', '--trace-pcm'].includes(trace)) {
       const armed = Promise.withResolvers()
       const [recording, route] = await Promise.all([
         captureCompositor(w, duration, trace, armed.resolve),
@@ -500,13 +502,35 @@ try {
   await w.locator('.fx-play').click()
   assert.equal((await until(() => report('studio'), r => r.paused)).source, 'silent')
   assert.equal((await report('main')).source, 'live')
+  if (endpoint) {
+    // 交互轮不计作整曲。从返回前最后一块开始另计交付，避免切歌前的间隔混入本次。
+    const { token } = await state()
+    await app.evaluate((_, id) => {
+      globalThis.foliumArrivals = { [id]: [globalThis.foliumPcm[id].last] }
+    }, token)
+    await w.evaluate(watchStyleReturn, { token, count: catalog.styles.length })
+  }
   await w.keyboard.press('Escape')
   await w.locator('.fx-workspace').waitFor({ state: 'detached' })
   assert.equal(studio.isDetached(), true)
+  if (endpoint) await w.waitForFunction(() => window.foliumReturn.completeMs != null)
   const after = await running()
   await mainReport(r => r.session === after.session && r.consumed > after.consumed)
   console.log('after', JSON.stringify(after))
-  await verifyRoute('close')
+  const closed = await verifyRoute('close')
+  if (endpoint) {
+    const result = await w.evaluate(() => window.foliumReturn)
+    const { sink, times } = await app.evaluate((_, id) => ({
+      sink: globalThis.foliumOutputs.at(-1), times: globalThis.foliumArrivals[id]
+    }), closed.token)
+    const pcm = compareFoliumStalls([], times)
+    console.log('return', JSON.stringify({ ...result, pcm, sink }))
+    assert.equal(result.token, closed.token)
+    assert.ok(pcm.blocks >= 4 && result.tapBlocks >= 3 && sink?.writes > 0)
+    assert.deepEqual(await w.locator('.styles [data-edit]').evaluateAll(nodes => nodes.map(n => n.dataset.edit)),
+      catalog.styles.map(item => item.id))
+    await w.locator('.style-tune-current:focus').waitFor()
+  }
   if (args.includes('--island')) {
     // 全曲统计结束后再开隐藏的原生窗口，直接核对任务栏预加载收到的五个兼容电平及帧号。
     const island = app.waitForEvent('window', { timeout: 12000 })

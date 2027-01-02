@@ -7,7 +7,7 @@ import { EffectStudio } from '../lyrics/EffectStudio'
 import { regularLabels, regularSearch } from '../../../../shared/regularLyrics'
 import { sameAppearance } from '../../../../shared/regularAppearance'
 import type { Theme } from '../../../../core/theme'
-import { useState, useLayoutEffect, useRef } from 'react'
+import { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { SettingExplanation } from './SettingExplanation'
 import { Check } from 'lucide-react'
@@ -19,10 +19,35 @@ import { ClearField } from '../../ui/Inputs'
 import type { Shared } from '../../lib/appContract'
 import { EmptyState } from '../../ui/EmptyState'
 import { SearchX } from 'lucide-react'
-import type { RefObject } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 
 import { OptionDialog } from './OptionDialog'
 import { settingControls } from './SettingControls'
+
+// 播放页直接打开参数时，返回目录会同时卸载两个内嵌页面。先挂载前六行（最宽四列），
+// 其余卡片保留网格位置，逐帧补齐按钮，给同一线程上的独占输出消息留出交付时间。
+const cardBatch = 24
+function StyleCards({ progressive, cards, children }: {
+  progressive: boolean
+  cards: ReactElement[]
+  children: ReactNode
+}) {
+  const [visible, show] = useState(progressive ? cardBatch : Infinity)
+  const pending = progressive && visible < cards.length
+  useEffect(() => {
+    if (!pending) return
+    const frame = requestAnimationFrame(() => show(visible + cardBatch))
+    return () => cancelAnimationFrame(frame)
+  }, [pending, visible])
+  return (
+    <div className="styles" aria-busy={pending}>
+      {pending
+        ? cards.map((card, i) => i < visible ? card : <div key={card.key} className="style-item" aria-hidden />)
+        : cards}
+      {children}
+    </div>
+  )
+}
 
 export function StyleDialog({
   s,
@@ -55,6 +80,7 @@ export function StyleDialog({
     (Object.keys(regularLabels) as (keyof typeof regularLabels)[]).some((key) => p[key] !== defaults[key])
   const editing = !!editMode
   const styleOrigin = useRef<{ top: number; selector: string } | undefined>(undefined)
+  const [returningToTop, setReturningToTop] = useState(false)
   function tuneStyle(mode: string, current = false) {
     styleOrigin.current = {
       top: dialog.current?.querySelector('.body')?.scrollTop ?? 0,
@@ -63,8 +89,10 @@ export function StyleDialog({
     editStyle(mode)
   }
   function backToStyles() {
-    if (!styleOrigin.current && id === 'current')
-      styleOrigin.current = { top: 0, selector: '.style-tune-current' }
+    // 从目录进入的编辑器必须立即恢复原来的卡片和精确滚动位置，包括最后一行。
+    const direct = !styleOrigin.current && id === 'current'
+    setReturningToTop(direct)
+    if (direct) styleOrigin.current = { top: 0, selector: '.style-tune-current' }
     editStyle('')
     if (fromSearch) open('style')
   }
@@ -192,8 +220,9 @@ export function StyleDialog({
                 clearLabel={cn('清除样式搜索', 'Clear style search')}
               />
             </div>
-            <div className="styles">
-              {styleRows.map((l) => (
+            <StyleCards
+              progressive={returningToTop && !styleScope && !styleFilter}
+              cards={styleRows.map((l) => (
                 <div key={l.id} className={'style-item ' + (p.style === l.id ? 'selected' : '')}>
                   <button
                     data-style={l.id}
@@ -232,6 +261,7 @@ export function StyleDialog({
                   </button>
                 </div>
               ))}
+            >
               {!styleScope && !styleFilter && (
                 <div className="style-item">
                   <button
@@ -249,7 +279,7 @@ export function StyleDialog({
                   </button>
                 </div>
               )}
-            </div>
+            </StyleCards>
             <Reveal>
               {!styleRows.length && (
                 <EmptyState
