@@ -209,7 +209,8 @@ try {
       await w.locator('.toast').waitFor({ state: 'detached' })
       mkdirSync(process.env.LIGHTMUSIC_DIALOG_SHOTS, { recursive: true })
       const path = join(process.env.LIGHTMUSIC_DIALOG_SHOTS, name + '.png')
-      if (name === 'long-title' || name === 'home-zoom') {
+      // 非默认缩放下直接按页面坐标裁切会漏掉右侧的关闭键和窗口下缘。
+      if (['long-title', 'home-zoom', 'home-key-zoom', 'home-key-200', 'home-min-200'].includes(name)) {
         const data = await app.evaluate(async ({ BrowserWindow }) => {
           const win = BrowserWindow.getAllWindows().find((win) =>
             win.webContents.getURL().includes('index.html')
@@ -230,6 +231,32 @@ try {
         .map((el) => [el.className, el.textContent.slice(0, 24), el.clientWidth, el.scrollWidth])
     )
     assert.deepEqual(clipped, [], name)
+    const header = await panel.locator('.hub-header').evaluate(el => {
+      const box = el.getBoundingClientRect()
+      const close = el.querySelector(':scope > .btn').getBoundingClientRect()
+      const nav = el.querySelector('.hub-nav').getBoundingClientRect()
+      return {
+        right: box.right - close.right,
+        gap: nav.top >= close.bottom ? nav.top - close.bottom : close.left - nav.right
+      }
+    })
+    assert.ok(header.right >= 0 && header.right <= 32 && header.gap >= 4,
+      name + ' 关闭键位置与导航间距 ' + JSON.stringify(header))
+    // 元素没有横向溢出时，仍可能把一个英文单词拆在两行。
+    const brokenWords = await panel.locator('.hub-nav').evaluate(nav => {
+      const broken = []
+      const range = document.createRange()
+      const text = document.createTreeWalker(nav, NodeFilter.SHOW_TEXT)
+      for (let node = text.nextNode(); node; node = text.nextNode()) {
+        for (const word of node.data.matchAll(/[a-z]+/gi)) {
+          range.setStart(node, word.index)
+          range.setEnd(node, word.index + word[0].length)
+          if (new Set([...range.getClientRects()].map(box => box.top)).size > 1) broken.push(word[0])
+        }
+      }
+      return broken
+    })
+    assert.deepEqual(brokenWords, [], name)
     for (const field of await panel.locator('.hub-field .hub-input').all()) {
       assert.ok(await field.evaluate((el) => {
         const label = el.parentElement
@@ -568,6 +595,20 @@ try {
   await pickLibrary('OpenSubsonic · API Key', button('Library type'))
   await shot('home-small-key')
   await connectionHeight()
+  // 保留最长的英文类型名，检查换行断点两侧及返回原尺寸时的真实点击空间。
+  const resizeHeader = async width => {
+    const contentWidth = await app.evaluate(({ BrowserWindow }, width) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'))
+      win.setSize(width, 540)
+      return win.getContentSize()[0]
+    }, width)
+    // 分数缩放下系统外框包含不可见的调整区，页面视口与原生内容区才使用同一边界。
+    assert.ok(Math.abs(contentWidth - width) < 4, [width, contentWidth].join(' / '))
+    await w.waitForFunction(x => Math.abs(innerWidth - x) <= 1, contentWidth)
+    await w.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await shot('home-header-' + width)
+  }
+  for (const width of [690, 702, 770, 790, 842, 710]) await resizeHeader(width)
   await pickLibrary('Jellyfin', button('Library type'))
   await button('Progress & bookmarks').click()
   await shot('transfer-small')
@@ -628,16 +669,28 @@ try {
   })
   await w.waitForFunction(() => innerWidth <= 455)
   await shot('home-key-200')
-  await panel.locator('input[name=save]').focus()
-  await w.keyboard.press('Tab')
-  assert.ok(await button('Connect').evaluate((el) => {
-    const rect = el.getBoundingClientRect()
-    const view = el.closest('.hub-intro').getBoundingClientRect()
-    return document.activeElement === el && rect.top >= view.top && rect.bottom <= view.bottom + 1
-  }))
+  const focusConnect = async () => {
+    await panel.locator('input[name=save]').focus()
+    await w.keyboard.press('Tab')
+    assert.ok(await button('Connect').evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      const view = el.closest('.hub-intro').getBoundingClientRect()
+      return document.activeElement === el && rect.top >= view.top && rect.bottom <= view.bottom + 1
+    }))
+  }
+  await focusConnect()
   await button('Remote').click()
   await button('Go to connection').click()
   await button('Connect').scrollIntoViewIfNeeded()
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('index.html'))
+    win.setSize(690, 490)
+  })
+  await w.waitForFunction(() => innerWidth <= 348 && innerHeight <= 248)
+  await focusConnect()
+  await shot('home-min-200')
+  await button('Remote').click()
+  await button('Go to connection').click()
   console.log('PASS English narrow layout, dark mode, long titles and 125% / 200% zoom')
 } finally {
   await app.close()

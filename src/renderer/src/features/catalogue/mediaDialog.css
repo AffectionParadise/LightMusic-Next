@@ -70,14 +70,9 @@
 }
 @container (max-width: 730px) {
   .media-hub .hub-header {
-    flex-wrap: wrap;
-    gap: 0;
-    padding-top: 8px;
+    gap: 12px;
   }
   .media-hub .hub-nav {
-    order: 1;
-    width: 100%;
-    margin-block: 6px 8px;
     overflow-x: auto;
   }
   .hub-intro {
@@ -161,6 +156,30 @@
     }
   }
 }
+@media (max-height: 450px) {
+  @container (min-width: 450px) {
+    /* 横排字段遇到双行安全说明时，给底部连接键留出完整高度。 */
+    .hub-connect .hub-form form {
+      gap: 6px;
+      margin-top: 8px;
+    }
+  }
+}
+/* 中宽面板仍按标题、标签、关闭排列。窄窗给标签独占一行，解除共享控件的内容宽度上限，
+   避免短标签挤回第一行、把关闭键留在标题与标签之间。 */
+@container (max-width: 650px) {
+  .media-hub .hub-header {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 8px;
+  }
+  .media-hub .hub-nav {
+    order: 1;
+    width: 100%;
+    max-width: 100%;
+    margin-block: 6px 8px;
+  }
+}
 @container (max-width: 600px) {
   .hub-intro {
     display: flex;
@@ -230,15 +249,23 @@
     min-width: 120px;
   }
 }
-@container (max-width: 500px) {
-  .media-hub:has(> .hub-connect) .hub-nav button {
+/* 英文服务器名可能比同组其他标签长很多，允许按文字换行，仍为关闭键保留空间。 */
+@container (max-width: 780px) {
+  .media-hub .hub-nav button {
     flex-shrink: 1;
     align-self: stretch;
     height: auto;
     min-height: 36px;
     padding-block: 4px;
     white-space: normal;
-    overflow-wrap: anywhere;
+    min-width: min-content;
+    overflow-wrap: normal;
+  }
+}
+@container (max-width: 380px) {
+  /* 极窄窗优先保留完整标签，图标与旁边的文字含义相同。 */
+  .media-hub .hub-nav button > svg {
+    display: none;
   }
 }
 @container (max-width: 480px) {
