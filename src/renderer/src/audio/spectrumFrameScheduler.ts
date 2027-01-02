@@ -293,9 +293,13 @@ export function createSpectrumFrameScheduler(options: SchedulerOptions = {}) {
           preview.fallback = anchor + fallbackPeriod
           preview.due = now + previewPeriod
         } else {
-          // 窗口帧可能比 25 Hz 的预览采样更频繁。以最近的窗口帧为准，防止在宿主仍绘制时提前唤醒。
+          // 空刷新只延续停绘保护。宿主停帧 100 毫秒后才接受中继，再留 10 毫秒给跨文档的帧相位。
+          // 每次都从空刷新重排三个采样周期，可能刚好错过下一个播放时钟，额外等近 40 毫秒。
+          if (now < preview.due - 0.25) {
+            preview.fallback = Math.max(preview.fallback, now + 110)
+            continue
+          }
           preview.fallback = now + fallbackPeriod
-          if (now < preview.due - 0.25) continue
           preview.due = (now - preview.due < previewPeriod ? preview.due : now) + previewPeriod
         }
         try { preview.emit(now) } catch { deliveryErrors++ }

@@ -252,6 +252,28 @@ it('停绘起点在两个预览采样间时，按最后一帧唤醒，播放时�
   scheduler.close()
 })
 
+it('没有采样的窗口帧只延续停绘保护，避免工作室错过第 153 毫秒的时钟而等到 193 毫秒', () => {
+  const { host, flush } = fakeHost()
+  const scheduler = createSpectrumFrameScheduler({ host, openSource: vi.fn() })
+  const studio = scheduler.attachStage()
+  const emit = vi.fn()
+  studio.followPreview(0, emit)
+  const publish = (now: number) => scheduler.publishClock({
+    session: 7, time: 32, duration: 60, peak: 1, sampleRate: 48000, bins: [255]
+  }, now)
+  flush(35)
+  for (const time of [73, 113, 144, 153, 193, 233, 273]) publish(time)
+  expect(emit.mock.calls).toEqual([[153], [273]])
+  // 刚交付常规预览时仍要等待三个采样周期，空刷新不能把它提前。
+  flush(313)
+  flush(314)
+  publish(425)
+  publish(433)
+  expect(emit.mock.calls.slice(2)).toEqual([[313], [433]])
+  studio.close()
+  scheduler.close()
+})
+
 it('中频与人声都覆盖 1,100 Hz，过 1,200 Hz 只保留人声', () => {
   const bins = new Uint8Array(1024)
   const bands = { bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }
