@@ -1,6 +1,36 @@
+import { Agent, buildConnector, getGlobalDispatcher } from 'undici'
 import { strongTag, validMediaRange } from './mediaResponse'
 
 const agent = 'LightMusic-Next (https://github.com/AffectionParadise/LightMusic-Next)'
+// 文件页和媒体共用上层首包时限。给两个串行阶段都留出重连机会，仍只允许一个备用请求。
+const handshakeDelay = 1800
+// Node 先调用 fetch 时会给旧版调度接口加一层包装。只认可内层可确认的默认直连池，
+// 不认识的版本、代理和运行时替换的调度器均沿用原有请求配置。
+const originalPool = getGlobalDispatcher()
+function directConnection() {
+  if (getGlobalDispatcher() !== originalPool) return false
+  if (originalPool.constructor === Agent) return true
+  if (originalPool.constructor.name !== 'Dispatcher1Wrapper') return false
+  return Reflect.get(globalThis, Symbol.for('undici.globalDispatcher.2'))?.constructor?.name === 'Agent'
+}
+
+// 文件页与媒体共用播放首包期限。两条连接若都按默认的十秒等握手，重试后就很难再取到媒体。
+// 仅备用直连在请求尚未发出、握手超时时重建一次。证书错误、取消、切换代理均不重建。
+export function commonsHandshake(
+  signal: AbortSignal,
+  dial: buildConnector.connector = buildConnector({ allowH2: false, timeout: 4000, signal })
+): buildConnector.connector {
+  return (options, done) => {
+    dial(options, (...result) => {
+      const error = result[0] as NodeJS.ErrnoException | null
+      if (error?.code === 'UND_ERR_CONNECT_TIMEOUT' && !signal.aborted && directConnection())
+        return dial(options, done)
+      done(...result)
+    })
+  }
+}
+
+const readIdle = 6500
 const interrupted = () => new DOMException('等待共享资源超时', 'TimeoutError')
 function transient(error: unknown) {
   if (!(error instanceof Error)) return false
@@ -23,9 +53,15 @@ async function connect(url: URL, headers: Headers, signal: AbortSignal) {
   const timer = setTimeout(() => timeout.abort(interrupted()), 14000)
   const request = async (owner: AbortController) => {
     const attempt = AbortSignal.any([signal, timeout.signal, owner.signal])
+    // 同一连接池可能把两个请求排在同一条卡住的连接后。仅默认直连的备用请求独立建连。
+    // 应用代理和运行环境提供的调度器必须继续接管两个请求，不能因重连而改用直连。
+    const isolated = owner === spare && directConnection()
+      ? new Agent({ allowH2: false, pipelining: 0, connect: commonsHandshake(attempt) })
+      : undefined
     try {
       const response = await fetch(url, {
         signal: attempt,
+        ...(isolated && { dispatcher: isolated }),
         redirect: 'error',
         credentials: 'omit',
         headers
@@ -37,12 +73,15 @@ async function connect(url: URL, headers: Headers, signal: AbortSignal) {
       return { owner, response }
     } catch (error) {
       return { owner, error }
+    } finally {
+      // 温和关闭会等待在途正文消费或取消，不能在交出响应前阻塞，也不能销毁获胜的流。
+      void isolated?.close().catch(() => {})
     }
   }
   const first = request(primary)
   let alarm: ReturnType<typeof setTimeout>
   const delay = new Promise<void>((resolve) => {
-    alarm = setTimeout(resolve, 4500)
+    alarm = setTimeout(resolve, handshakeDelay)
   })
   try {
     let result = await Promise.race([first, delay])
@@ -247,27 +286,63 @@ export async function commonsMedia(url: URL, headers: Headers, signal: AbortSign
     // 只在消费方等待读取时计时。短时拥堵不代表连接已坏，备用请求建连期间原流仍可继续。
     let timer: ReturnType<typeof setTimeout>
     const idle = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, 6500)
+      timer = setTimeout(resolve, readIdle)
     })
     const part = await Promise.race([pending, idle]).finally(() => clearTimeout(timer))
     active.throwIfAborted()
     if (part && !part.done) return part.value
     recoveries++
     const standby = new AbortController()
-    const replacement = resume(AbortSignal.any([active, standby.signal])).then((body) => body.getReader())
+    const attempt = AbortSignal.any([active, standby.signal])
+    let candidate: typeof reader | undefined
+    const stopCandidate = () => {
+      const current = candidate
+      candidate = undefined
+      void current?.cancel().catch(() => {})
+    }
+    const discard = () => {
+      standby.abort()
+      stopCandidate()
+    }
+    const replacement = resume(attempt).then(async (body) => {
+      if (attempt.aborted) {
+        void body.cancel().catch(() => {})
+        attempt.throwIfAborted()
+      }
+      const next = body.getReader()
+      candidate = next
+      // 原流已经结束时直接交接。只是暂时卡住时，备用连接的响应头不代表正文可读。
+      if (part) return { next, bytes: undefined }
+      // 消费方关闭时也要释放等首包的读取器，不能依赖传输层先结束读取。
+      attempt.addEventListener('abort', stopCandidate, { once: true })
+      const until = setTimeout(() => standby.abort(interrupted()), readIdle)
+      try {
+        for (;;) {
+          const chunk = await readPart(next)
+          attempt.throwIfAborted()
+          if (chunk.done) throw interrupted()
+          if (chunk.value.byteLength) return { next, bytes: chunk.value }
+        }
+      } finally {
+        clearTimeout(until)
+        attempt.removeEventListener('abort', stopCandidate)
+      }
+    })
     try {
       if (!part) {
         const result = await Promise.race([pending, replacement])
         if ('done' in result && !result.done) {
-          standby.abort()
-          void replacement.then((unused) => unused.cancel()).catch(() => {})
+          discard()
           return result.value
         }
       }
-      reader = await replacement
+      const { next, bytes } = await replacement
+      active.throwIfAborted()
+      reader = next
       void current.cancel().catch(() => {})
+      return bytes
     } catch (error) {
-      standby.abort()
+      discard()
       active.throwIfAborted()
       // 备用连接超时不等于原流失败。保留尚未完成的读取，且始终共用原有的三次续读预算。
       if (!part && transient(error)) return read(current, pending)

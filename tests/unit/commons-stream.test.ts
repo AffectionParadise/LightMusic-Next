@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { commonsMedia } from '../../src/services/media/commonsTransport'
+import { Agent, type buildConnector, getGlobalDispatcher, ProxyAgent, setGlobalDispatcher } from 'undici'
+import { commonsHandshake, commonsMedia } from '../../src/services/media/commonsTransport'
 
 const url = new URL('https://upload.wikimedia.org/wikipedia/commons/a/ab/Recording.flac')
 const signal = new AbortController().signal
@@ -90,6 +91,133 @@ it('keeps the original stream when it recovers before the replacement has header
   expect(await body).toBe('abcdefghijkl')
   expect(standby?.aborted).toBe(true)
   expect(request).toHaveBeenCalledTimes(2)
+})
+
+it('续读只收到响应头时保留原连接，先到达的真实字节胜出', async () => {
+  vi.useFakeTimers()
+  let main!: ReadableStreamDefaultController<Uint8Array>
+  const cancelMain = vi.fn(), cancelSpare = vi.fn()
+  const primary = new ReadableStream({
+    start(controller) {
+      main = controller
+      controller.enqueue(Buffer.from('abc'))
+    },
+    cancel: cancelMain
+  })
+  const spare = new ReadableStream({ cancel: cancelSpare })
+  const request = vi.fn().mockResolvedValueOnce(reply(0, 11, primary)).mockResolvedValueOnce(reply(3, 11, spare))
+  vi.stubGlobal('fetch', request)
+  const body = (await open()).text()
+  await vi.advanceTimersByTimeAsync(6600)
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(cancelMain).not.toHaveBeenCalled()
+  main.enqueue(Buffer.from('defghijkl'))
+  main.close()
+  expect(await body).toBe('abcdefghijkl')
+  expect(cancelSpare).toHaveBeenCalledOnce()
+})
+
+it('消费者在备用连接等待正文时取消，两条连接都立即释放', async () => {
+  vi.useFakeTimers()
+  const cancelMain = vi.fn(), cancelSpare = vi.fn()
+  const primary = new ReadableStream({
+    start(controller) { controller.enqueue(Buffer.from('abc')) },
+    cancel: cancelMain
+  })
+  const spare = new ReadableStream({ cancel: cancelSpare })
+  const request = vi.fn().mockResolvedValueOnce(reply(0, 11, primary)).mockResolvedValueOnce(reply(3, 11, spare))
+  vi.stubGlobal('fetch', request)
+  const reader = (await open()).body!.getReader()
+  expect((await reader.read()).value).toEqual(Buffer.from('abc'))
+  const pending = reader.read()
+  await vi.advanceTimersByTimeAsync(6600)
+  expect(request).toHaveBeenCalledTimes(2)
+  await reader.cancel()
+  expect((await pending).done).toBe(true)
+  expect(cancelMain).toHaveBeenCalledOnce()
+  expect(cancelSpare).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(request).toHaveBeenCalledTimes(2)
+})
+
+it('首条连接迟迟没有响应时及早并发备用连接，保留单次重试上限', async () => {
+  vi.useFakeTimers()
+  const request = vi.fn().mockImplementationOnce(async (_: URL, init: RequestInit) =>
+    new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)))
+  ).mockResolvedValueOnce(reply(0, 11, 'abcdefghijkl'))
+  vi.stubGlobal('fetch', request)
+  const body = open().then(response => response.text())
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[0][1].dispatcher).toBeUndefined()
+  expect(request.mock.calls[1][1].dispatcher).toBeInstanceOf(Agent)
+  expect(request.mock.calls[1][1].dispatcher).not.toBe(getGlobalDispatcher())
+  expect(await body).toBe('abcdefghijkl')
+  expect(request.mock.calls[1][1].dispatcher.closed).toBe(true)
+})
+
+it('备用握手阻塞时只重建一次连接，不重复发送上层请求', async () => {
+  vi.useFakeTimers()
+  const timeout = Object.assign(Error('connect timeout'), { code: 'UND_ERR_CONNECT_TIMEOUT' })
+  const dial = vi.fn<buildConnector.connector>((_, done) => {
+    setTimeout(() => done(timeout, null), 4000)
+  })
+  const done = vi.fn<buildConnector.Callback>()
+  const options = { protocol: url.protocol, hostname: url.hostname, port: '443' }
+  const connect = commonsHandshake(signal, dial)
+  connect(options, done)
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(dial).toHaveBeenCalledTimes(2)
+  expect(dial.mock.calls[1][0]).toBe(options)
+  expect(done).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(done).toHaveBeenCalledExactlyOnceWith(timeout, null)
+  expect(dial).toHaveBeenCalledTimes(2)
+})
+
+it.each(['aborted', 'certificate', 'proxy'])('取消、证书错误或改用代理后不再直连 %s', async reason => {
+  const control = new AbortController()
+  const error = Object.assign(Error(reason), {
+    code: reason === 'certificate' ? 'CERT_HAS_EXPIRED' : 'UND_ERR_CONNECT_TIMEOUT'
+  })
+  const previous = getGlobalDispatcher()
+  const proxy = reason === 'proxy' ? new ProxyAgent('http://127.0.0.1:8888') : undefined
+  const dial = vi.fn<buildConnector.connector>((_, done) => {
+    if (reason === 'aborted') control.abort()
+    if (proxy) setGlobalDispatcher(proxy)
+    done(error, null)
+  })
+  try {
+    const done = vi.fn<buildConnector.Callback>()
+    const connect = commonsHandshake(control.signal, dial)
+    connect({ protocol: url.protocol, hostname: url.hostname, port: '443' }, done)
+    expect(dial).toHaveBeenCalledOnce()
+    expect(done).toHaveBeenCalledExactlyOnceWith(error, null)
+  } finally {
+    if (proxy) {
+      setGlobalDispatcher(previous)
+      await proxy.close()
+    }
+  }
+})
+
+it('代理已接管全局请求时，备用连接不得另开直连', async () => {
+  const previous = getGlobalDispatcher()
+  const proxy = new ProxyAgent('http://127.0.0.1:8888')
+  const request = vi.fn()
+    .mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'))
+    .mockResolvedValueOnce(reply(0, 11, 'abcdefghijkl'))
+  vi.stubGlobal('fetch', request)
+  try {
+    setGlobalDispatcher(proxy)
+    expect(await (await open()).text()).toBe('abcdefghijkl')
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls.every(([, init]) => !init.dispatcher)).toBe(true)
+    expect(getGlobalDispatcher()).toBe(proxy)
+  } finally {
+    setGlobalDispatcher(previous)
+    await proxy.close()
+  }
 })
 
 it('recovers a reset with no repeated prefix and stops on mismatched revisions or ranges', async () => {
