@@ -601,7 +601,7 @@ try {
       }
       // 直接改变滚动位置会先移入外框。首帧和下一帧都要能操作，不能靠再次滚动唤醒按钮。
       const inset = el.getBoundingClientRect().top + el.querySelector('.detail-navigation').getBoundingClientRect().height + 19
-      for (const i of [0, Math.floor(cards.length / 2), cards.length - 1, 0]) {
+      const checkJump = async i => {
         const tile = cards[i]
         el.scrollTo({ top: el.scrollTop + tile.getBoundingClientRect().top - inset, behavior: 'instant' })
         for (let n = 1; n <= 2; n++) {
@@ -616,10 +616,22 @@ try {
           if (Math.abs(height - el.scrollHeight) > 1) issues.push('jump height ' + i)
         }
       }
+      for (const i of [0, Math.floor(cards.length / 2), cards.length - 1, 0]) await checkJump(i)
       await frame()
       if ([...cards].some(tile => getComputedStyle(tile).contentVisibility !== 'auto')) issues.push('jump cleanup')
       el.scrollTo({ top: 0, behavior: 'instant' })
       await frame()
+      // 收起窄屏菜单后恢复原位置，紧接着定位首行。两次滚动可能只发一次短距离事件。
+      if (width <= 425) {
+        await frame()
+        el.scrollTo({ top: height, behavior: 'instant' })
+        await new Promise(done => setTimeout(done, 0))
+        await checkJump(0)
+        await frame()
+        if ([...cards].some(tile => tile.style.contentVisibility)) issues.push('merged jump cleanup')
+        el.scrollTo({ top: 0, behavior: 'instant' })
+        await frame()
+      }
       return issues
     }, width)
     assert.deepEqual(issues, [], step)
