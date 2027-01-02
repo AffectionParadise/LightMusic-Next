@@ -137,8 +137,45 @@ function postMessageStats(queued, handled) {
   return stats
 }
 
+// 仅看标记所在的渲染进程。区分音频调度、输出请求和图的渲染回调。
+// 同名回调可能在多个线程上运行，不能跨线程拼出一次较短的唤醒间隔。
+function audioCadence(events, pid, start, end) {
+  const names = new Map([
+    ['Worker::DoRead', 'read'],
+    ['AudioDestination::Render', 'request'],
+    ['RealtimeAudioDestinationHandler::Render', 'render']
+  ])
+  const groups = new Map()
+  for (const event of events) {
+    if (event.pid !== pid || event.ts > end || !['X', 'B'].includes(event.ph)) continue
+    const name = names.get(event.name)
+    if (!name) continue
+    const key = name + '/' + event.tid
+    if (!groups.has(key)) groups.set(key, { name, calls: [] })
+    groups.get(key).calls.push(event)
+  }
+  const result = []
+  for (const { name, calls } of groups.values()) {
+    let previous, count = 0, longest = 0, busy = 0, covered = false, lateMs
+    for (const { ts, dur, args } of calls.sort((a, b) => a.ts - b.ts)) {
+      if (ts <= start) covered = true
+      if (ts >= start) {
+        count++
+        if (previous !== undefined) longest = Math.max(longest, ts - previous)
+        if (name === 'read' && Number.isFinite(args?.now) && Number.isFinite(args?.read_time))
+          lateMs = Math.max(lateMs ?? 0, args.now - args.read_time)
+      }
+      if (dur > 0) busy = Math.max(busy, Math.min(end, ts + dur) - Math.max(start, ts))
+      previous = ts
+    }
+    result.push({ name, covered, count, maxGapMs: longest / 1000, lastAgeMs: (end - previous) / 1000,
+      maxBusyMs: busy / 1000, lateMs })
+  }
+  return result
+}
+
 // 主帧事件可能同时包含流标记和完整事件，后者才有可比较的持续时间。只统计与目标区间相交的部分。
-export function summarizeTrace(events, gapMs, side) {
+export function summarizeTrace(events, gapMs, side, includeAudio = false) {
   const marker = events.find(e => e.name === (side === undefined ? 'lm-folium-stop' : 'lm-folium-draw-' + side))
   assert.ok(marker, '缺少目标窗口的停止标记')
   const span = Math.round(gapMs * 1000)
@@ -204,6 +241,7 @@ export function summarizeTrace(events, gapMs, side) {
     }
   }
   const summary = { spanMs: span / 1000, covered, phases, display, cadence }
+  if (includeAudio) summary.audio = audioCadence(events, marker.pid, start, end)
   if (slowGpu) summary.gpu = slowGpuTask(events, slowGpu, start, end)
   if (queued.size || handled.size) summary.messages = postMessageStats(queued, handled)
   return summary
@@ -221,12 +259,15 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
   // 只改变封存追踪的时机。画布和频谱仍按原时限统计与验收。
   const stall = mode === '--trace-stall'
   const stage = mode === '--trace-stage'
-  const whole = mode === '--trace-whole' || stall || stage
+  const pcm = mode === '--trace-pcm'
+  const whole = mode === '--trace-whole' || stall || stage || pcm
   const seconds = startup ? 12 : focus ? 4 : 50
   const start = startup ? 0 : Math.min(focus ? 110 : early ? 50 : late ? 140 : 90, Math.max(0, duration - seconds - 5))
   // 整曲诊断只保留滚动缓冲。结束事件或首次超过所选阈值的间隔到达后立即封存，沿用播放时限。
   const length = whole ? Math.ceil(duration * 1000) + 18000 : Math.min(seconds, duration - start - 5) * 1000
-  const categories = ['cc', 'viz', 'gpu', 'blink.user_timing', 'devtools.timeline']
+  const categories = ['blink.user_timing', 'devtools.timeline']
+  if (pcm) categories.push('webaudio', 'disabled-by-default-audio')
+  else categories.push('cc', 'viz', 'gpu')
   if (focus || early || late || startup || whole) categories.push('toplevel')
   try {
     if (!startup && !whole) await page.waitForFunction(t => window.foliumTrace.lastTime >= t, start,
@@ -239,7 +280,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
     })
     let sample
     try {
-      const observation = page.evaluate(({ ms, threshold, until, startup, whole, stage }) => new Promise(resolve => {
+      const observation = page.evaluate(({ ms, threshold, until, startup, whole, stage, pcm }) => new Promise(resolve => {
         const first = performance.now()
         let last = startup ? first : undefined, raf, max = 0, previous = first, slowestTimer = 0, lastStamp, slowest
         const pulse = setInterval(() => {
@@ -253,16 +294,20 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
               Number.isFinite(data.gap) && data.gap > threshold) finish(true, data)
         }
         if (stage) window.addEventListener('message', draw)
+        if (pcm) window.foliumTrace.tapDelay = delay => {
+          if (delay.gap > threshold) finish(true, delay)
+        }
         function finish(triggered, hit) {
           const now = performance.now()
           if (stage) window.removeEventListener('message', draw)
+          if (pcm) delete window.foliumTrace.tapDelay
           performance.mark('lm-folium-stop')
           cancelAnimationFrame(raf)
           clearInterval(pulse)
           clearTimeout(timer)
           const span = hit ? hit.gap : triggered ? now - last : Math.min(until ? 1500 : 1000, now - first)
           resolve({ triggered, threshold, at: Math.round(hit?.at ?? performance.timeOrigin + now - span), span, max, slowest,
-            side: hit?.foliumDraw, notifyMs: hit ? performance.timeOrigin + now - hit.at - span : undefined,
+            side: hit?.foliumDraw, graphMs: hit?.graph, notifyMs: hit ? performance.timeOrigin + now - hit.at - span : undefined,
             timerMax: Math.max(slowestTimer, now - previous), timerAge: now - previous,
             hidden: document.hidden, mediaTime: window.foliumTrace.lastTime })
         }
@@ -274,7 +319,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
             slowest = { stampGap: lastStamp === undefined ? null : stamp - lastStamp, callbackAge: now - stamp,
               timerAge: now - previous, mediaTime: window.foliumTrace.lastTime }
           }
-          if (!stage && now - last > threshold) return finish(true)
+          if (!stage && !pcm && now - last > threshold) return finish(true)
           if (whole && window.foliumTrace.ended.length) return finish(false)
           if (until && window.foliumTrace.lastTime >= until) return finish(false)
           last = now
@@ -283,7 +328,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
         }
         raf = requestAnimationFrame(next)
       }), { ms: length, threshold: focus || startup ? 32 : stall ? 350 : stage ? 150 : 100,
-        until: focus ? start + 3 : 0, startup: startup || whole, whole, stage })
+        until: focus ? start + 3 : 0, startup: startup || whole, whole, stage, pcm })
       armed?.()
       sample = await observation
     } finally {
@@ -300,7 +345,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
           if (eof) break
         }
         const { traceEvents } = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-        return { ...sample, dataLossOccurred, ...summarizeTrace(traceEvents, sample.span, sample.side) }
+        return { ...sample, dataLossOccurred, ...summarizeTrace(traceEvents, sample.span, sample.side, pcm) }
       } finally {
         await cdp.send('IO.close', { handle: stream })
         await cdp.detach()

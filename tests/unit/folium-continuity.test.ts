@@ -73,6 +73,8 @@ it.each([
   { mode: '--trace-whole', threshold: 100, gap: 30 },
   { mode: '--trace-stall', threshold: 350, gap: 854 },
   { mode: '--trace-stall', threshold: 350, gap: 350 },
+  { mode: '--trace-pcm', threshold: 100, gap: 104 },
+  { mode: '--trace-pcm', threshold: 100, gap: 100 },
   { mode: '--trace-stage', threshold: 150, gap: 267 },
   { mode: '--trace-stage', threshold: 150, gap: 150 }
 ])('整曲追踪 $mode 在 $gap 毫秒间隔后按阈值或自然结束封存', async ({ mode, threshold, gap }) => {
@@ -95,7 +97,8 @@ it.each([
   let now = 0, marks = 0
   let step!: (stamp: number) => void
   let draw: ((event: object) => void) | undefined
-  const foliumTrace = { ended: [] as number[], lastTime: 0 }
+  const foliumTrace: { ended: number[]; lastTime: number; tapDelay?: (delay: object) => void } =
+    { ended: [], lastTime: 0 }
   const page = {
     context: () => ({ newCDPSession: () => cdp }),
     evaluate: (fn: () => void, options: object) => runInNewContext('(' + fn.toString() + ')(options)', {
@@ -116,6 +119,11 @@ it.each([
     now = 1200 + gap
     if (!triggered) foliumTrace.ended.push(193)
     step(now - 2)
+    if (mode === '--trace-pcm' && triggered) {
+      foliumTrace.tapDelay?.({ gap: 100, at: 2200, graph: 11 })
+      expect(marks).toBe(0)
+      foliumTrace.tapDelay?.({ gap, at: 2200, graph: 11 })
+    }
     if (mode === '--trace-stage' && triggered) {
       expect(marks).toBe(0)
       now += 30
@@ -127,12 +135,30 @@ it.each([
   })
   expect(marks).toBe(1)
   expect(draw).toBeUndefined()
+  expect(foliumTrace.tapDelay).toBeUndefined()
   const result = await read()
   expect(result).toMatchObject({
     triggered, threshold, spanMs: triggered ? gap : 1000, at: triggered ? 2200 : now, dataLossOccurred: true
   })
   if (mode === '--trace-stage' && triggered)
     expect(result).toMatchObject({ side: 0, notifyMs: 30, phases: { animation: { maxMs: 4.8 } } })
+  if (mode === '--trace-pcm' && triggered)
+    expect(result).toMatchObject({ graphMs: 11, notifyMs: 0, audio: [] })
+})
+
+it('只在采集诊断时逐线程对齐音频回调，保留边界前一次请求并区分调度迟到与执行耗时', () => {
+  const marker = { pid: 1, tid: 9, name: 'lm-folium-stop', ts: 180000 }
+  const call = { pid: 1, tid: 2, name: 'Worker::DoRead', ph: 'X', ts: 60000, dur: 8000 }
+  const events = [
+    marker, { ...call, ts: 173000, dur: 9000, args: { now: 173, read_time: 90 } },
+    { ...call, pid: 2, ts: 110000 }, { ...call, tid: 3, ts: 104000 }, call,
+    { ...call, name: 'AudioDestination::Render', ts: 190000 }
+  ]
+  expect(summarizeTrace(events, 104).audio).toBeUndefined()
+  expect(summarizeTrace(events, 104, undefined, true).audio).toMatchObject([
+    { name: 'read', covered: true, count: 1, maxGapMs: 113, lastAgeMs: 7, maxBusyMs: 7, lateMs: 83 },
+    { name: 'read', covered: false, count: 1, maxGapMs: 0, lastAgeMs: 76, maxBusyMs: 8 }
+  ])
 })
 
 it('整曲同时记录媒体、音频图和实际经过时间，预热轨和缓冲恢复不重置起点', () => {

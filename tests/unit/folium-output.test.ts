@@ -3,7 +3,7 @@ import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 
 const helper = '../helpers/folium-output.mjs'
-const { watchExclusiveSink, watchTapDelivery } = await import(helper)
+const { watchExclusiveSink, watchTapDelivery, watchStyleReturn } = await import(helper)
 const args = ['wasapi2sink', 'name=endpoint', 'exclusive=true']
 
 function install() {
@@ -45,8 +45,45 @@ it('按插件的时间统计独占请求，跨行拆包、秒进位、补静音�
   second.stderr.emit('data', Buffer.from(write('00.080000000', 0)))
   send(write('10.191500000', 1440))
   expect(outputs[0]).toMatchObject({ period: 480, segmentBytes: 1920, segments: 20, writes: 3, frames: 1440,
-    over100: 1, max: 101.5, silent: 1, jumps: 1, errors: 1, warnings: 1 })
+    over100: 1, max: 101.5, silent: 1, jumps: 1, errors: 1, warnings: 1,
+    peak: { afterMs: 100, request: 3 }, firstSecondMax: 101.5, laterMax: 0,
+    gaps: [{ afterMs: 100, request: 3, gap: 101.5 }] })
   expect(outputs[1]).toMatchObject({ writes: 1, max: 0, jumps: 0, silent: 0 })
+})
+
+it('独占周期的首秒与后续峰值分开统计，跨界的间隔按起点归属且不从总数中扣除', () => {
+  const { ChildProcess, outputs } = install()
+  const child = new ChildProcess()
+  child.spawn({ args, envPairs: [] })
+  const times = ['03.200', '03.700', '04.200', '04.310', '04.430']
+  for (const [i, time] of times.entries())
+    child.stderr.emit('data', Buffer.from('0:00:' + time +
+      ' LOG gst_wasapi2_rbuf_process_write_exclusive: Writing 480 frames offset at ' + i * 480 + '\n'))
+  expect(outputs[0]).toMatchObject({ writes: 5, max: 500, over100: 4, firstSecondMax: 500, laterMax: 120,
+    peak: { afterMs: 0, request: 2 } })
+  expect(outputs[0].gaps.at(-1)).toEqual({ afterMs: 1110, request: 5, gap: 120, boundary: false, continuous: true })
+})
+
+it('区分单管线中的监视器启停和连续帧偏移下的迟到请求，保留超限总数', () => {
+  const { ChildProcess, outputs } = install()
+  const child = new ChildProcess()
+  child.spawn({ args, envPairs: [] })
+  const send = (s: string) => child.stderr.emit('data', Buffer.from(s))
+  const write = (time: string, offset: number) =>
+    send('0:00:' + time + ' LOG gst_wasapi2_rbuf_process_write_exclusive: Writing 480 frames offset at ' + offset + '\n')
+  send('DEBUG Start monitor timer\n')
+  write('00.010', 0)
+  write('00.111', 480)
+  send('DEBUG Stop monitor timer\nDEBUG Start mon')
+  send('itor timer\n')
+  for (let i = 0; i < 15; i++) write(String(i + 1) + '.000', i * 480)
+  expect(outputs[0]).toMatchObject({ starts: 2, stops: 1, jumps: 1, over100: 16 })
+  expect(outputs[0].gaps).toHaveLength(12)
+  expect(outputs[0].gaps.slice(0, 3)).toMatchObject([
+    { gap: 101, boundary: false, continuous: true },
+    { gap: 889, boundary: true, continuous: false },
+    { gap: 1000, boundary: false, continuous: true }
+  ])
 })
 
 it('采集探针分开统计音频图推进与事件交付，忽略其他处理器，重新计数后不携带旧间隔', () => {
@@ -65,6 +102,8 @@ it('采集探针分开统计音频图推进与事件交付，忽略其他处理�
   open('light-signal').send(3)
   const tap = open('light-tap')
   tap.send(1)
+  const closing = { token: 1, tapBlocks: 0, tapMax: 0 }
+  Reflect.set(page, 'foliumReturn', closing)
   time += 141
   tap.context.currentTime = 0.032
   tap.send(1)
@@ -76,4 +115,29 @@ it('采集探针分开统计音频图推进与事件交付，忽略其他处理�
   time += 2000
   tap.send(2)
   expect(result()[2]).toMatchObject({ count: 1, over100: 0, max: 0 })
+  time += 200
+  tap.send(2)
+  expect(closing).toEqual({ token: 1, tapBlocks: 1, tapMax: 141, graphMs: 32 })
+})
+
+it('返回目录的首批操作和全部操作分别计时，最后一批完成后不再采样', () => {
+  const page = new EventTarget()
+  const frames: (() => void)[] = []
+  let at = 0, count = 0
+  runInNewContext('(' + watchStyleReturn.toString() + ')({ token: 8, count: 35 })', {
+    window: page, document: { querySelectorAll: () => ({ length: count }) },
+    requestAnimationFrame: (callback: () => void) => frames.push(callback),
+    performance: { now: () => at }
+  })
+  expect(frames).toHaveLength(0)
+  page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+  for (const [time, cards] of [[15, 0], [40, 24], [57, 35]]) {
+    at = time
+    count = cards
+    frames.shift()!()
+  }
+  expect(Reflect.get(page, 'foliumReturn')).toMatchObject({
+    token: 8, firstMs: 40, firstCards: 24, completeMs: 57, frameMax: 25
+  })
+  expect(frames).toHaveLength(0)
 })
