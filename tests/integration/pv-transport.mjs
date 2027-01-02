@@ -238,6 +238,25 @@ test('关闭镜头手法超时时按首错冻结最近步骤，区分已回复�
   assert.doesNotMatch(JSON.stringify(log), /738214|不记录内容/)
 })
 
+test('几何查询在途断开时独立记录首事件与定位，后续的关闭握手不能改写首事件', async t => {
+  const { wire, renderer: { client, peer, closed }, log } = await fixture(t)
+  wire.mark('matrix-1192x770-1-Easy')
+  for (let id = 1; id <= 6; id++) await transfer(client, peer, { id, method: 'DOM.getBoxModel' })
+  client.close(1000)
+  await closed
+  wire.mark('diagnosis')
+  const first = log.find(e => e.side === 'renderer' && e.first)
+  assert.equal(first.event, 'client-close')
+  assert.equal(first.commands.pending, 6)
+  assert.ok(JSON.stringify(first).length < 1500)
+  const timing = log.filter(e => e.event === 'disconnect-action-timing')
+  assert.equal(timing.length, 1)
+  assert.equal(log.indexOf(timing[0]), log.indexOf(first) + 1)
+  assert.equal(timing[0].waiting, 6)
+  assert.equal(timing[0].location.length, 6)
+  assert.ok(timing[0].location.every(item => item.waiting === 'wire'))
+})
+
 test('关闭镜头手法与普通移动分开记录，断流后仍保留失败前的步骤', async t => {
   const { wire, renderer: { client, peer, closed }, log } = await fixture(t)
   wire.mark('shot-close')

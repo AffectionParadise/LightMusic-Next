@@ -1,5 +1,6 @@
 import { performance } from 'node:perf_hooks'
 import { launchDebugApplication } from './debug-transport.mjs'
+import { pvActionTiming } from './pv-action-timing.mjs'
 
 // 同一轮启动会建立两条独立的本机连接。只在启动期间识别它们，不修改公共原型，不留端口、路径和报文。
 function roleOf(request) {
@@ -49,7 +50,8 @@ function inputAction(phase, method, message) {
 }
 
 // 只在追踪模式保留尚未完成的命令头。最后发出的命令可能早已收到回复，不能用它推断阻塞点。
-function watchCommands(ws, { phase, report }) {
+function watchCommands(ws, { phase, report, timing }) {
+  timing?.socket(ws)
   const targets = new Map(), retired = new Map(), pending = new Map()
   const recent = []
   let inputs = 0
@@ -107,6 +109,7 @@ function watchCommands(ws, { phase, report }) {
     const id = Number(/^\{"id":(\d+)[,}]/.exec(head)?.[1])
     const request = pending.get(id)
     if (!request) return
+    timing?.received(id)
     pending.delete(id)
     replies++
     lastReply = request.method
@@ -158,6 +161,7 @@ function watchCommands(ws, { phase, report }) {
     if (recent.length === 16) recent.shift()
     recent.push(request.step)
     const action = inputAction(request.phase, method, message)
+    timing?.sent(id, method, target?.type, action)
     if (action) {
       // 这里在原 send 之前，只能说明驱动已发起调用。是否送达由编辑器和协议回复独立确认。
       request.input = ++inputs
@@ -203,9 +207,12 @@ export function watchPvSocket(socket, record, trace) {
   let first, lastMethod, commands
   const restore = []
   const emit = (event, code, source) => {
+    // 先冻结两份快照，分行输出。即使观察器限制单行长度，连接首事件也不能被几何明细挤掉。
+    const action = !first && commands ? trace.timing?.snapshot() : undefined
     const boundary = !first && commands ? { commands: commands.snapshot() } : undefined
     first ??= event
     record({ event, first, code, source, lastMethod, read: socket.bytesRead, written: socket.bytesWritten, ...boundary })
+    if (action) trace.report({ event: 'disconnect-action-timing', ...action })
   }
   function observe(target, name, before) {
     const original = target[name]
@@ -271,6 +278,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   let intent, accepted, willQuit, jsExit, launcherEnd, browserEnd, stderrEnd, windowClose, failure
   let pageDetached, pageClosed, contextClosed, pageCrashed, closeCommand
   let steps, clickStarted, entrySteps
+  const timing = verbose && pvActionTiming(detail => report('driver', detail))
   const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
   function point() {
@@ -287,6 +295,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if (!['127.0.0.1', '::1'].includes(socket.remoteAddress)) return
       if (seen.has(side)) ambiguous = true
       const trace = verbose && side === 'renderer' && {
+        timing,
         phase: () => phase,
         observeSteps(read) { steps = read },
         report(detail) {
@@ -370,8 +379,14 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
         rendererToLauncherMs: elapsedRange(rendererEnd, launcherEnd)
       })
     },
-    launch(run) {
-      return launchDebugApplication(run, attach)
+    async launch(run) {
+      const app = await launchDebugApplication(run, attach)
+      if (timing && !ambiguous) {
+        let observed = false
+        try { observed = timing.connect(app) } catch { /* 私有接口不可用时仍检查两条原始连接。 */ }
+        report('driver', { event: 'dispatch-observer', observed })
+      }
+      return app
     },
     mark(next) {
       if (phase === next) return
@@ -394,6 +409,10 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
           // 等待挂载时的轮询会挤掉入口点击。仅在本次等待失败时补发尚未输出的快照。
           else entrySteps = recent
         }
+      }
+      if (timing && !ambiguous) {
+        timing.finish()
+        if (trackedClick(next) || next === 'space-eExtra' || next.startsWith('matrix-')) timing.begin(next)
       }
       if (next !== 'entry-frame') entrySteps = undefined
       clickStarted = verbose && trackedClick(next) ? performance.now() : undefined
