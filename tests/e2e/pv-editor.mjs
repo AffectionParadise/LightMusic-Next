@@ -8,7 +8,7 @@ import { resolve, join } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { wav } from '../helpers/library-wave.mjs'
 import { checkControls } from '../helpers/browser-ui.mjs'
-import { checkEditing } from '../helpers/pv-interaction.mjs'
+import { checkEditing, exportWithShotOpen } from '../helpers/pv-interaction.mjs'
 import { checkRedesign } from '../helpers/pv-redesign.mjs'
 import { checkMatrix } from '../helpers/pv-matrix.mjs'
 import { checkEndurance, enduranceRounds } from '../helpers/pv-endurance.mjs'
@@ -335,8 +335,10 @@ async function testEditor() {
   assert.deepEqual([project.title, project.res, project.fps, project.exportRange], ['PV 0', 720, 24, { from: 0, to: 0 }])
   console.log('工程保存、导出区间通过')
   const movie = await pick('demo.mp4')
-  await el('btnMP4').click()
-  const mp4 = await waitFile(movie)
+  const mp4 = await exportWithShotOpen(frame, async () => {
+    await el('btnMP4').click()
+    return waitFile(movie)
+  })
   console.log('视频', mp4.length, await status.textContent())
   assert.equal(mp4.toString('ascii', 4, 8), 'ftyp')
   assert.ok(mp4.includes('vide') && mp4.includes('soun'))
@@ -430,10 +432,16 @@ async function testEditor() {
   await el('lyrics').fill('[00:00.00]' + newText + '\n[00:01.00]第二行')
   await el('songTitle').fill('PV draft')
   await el('songTitle').press('Tab')
+  wire.mark('escape-return')
   await w.keyboard.press('Escape')
-  await field.waitFor({ state: 'detached' })
+  // 返回通知等预览重建后才发出。保留原两帧稳定性检查，且要求焦点同时属于宿主和参数文档。
+  await Promise.all([
+    field.waitFor({ state: 'detached' }),
+    w.locator('.fx-screen iframe[data-stage-state=ready]').waitFor()
+  ])
   await controls.locator('body').evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
-  assert.ok(await edit.evaluate(el => document.activeElement === el))
+  assert.ok(await w.locator('.fx-parameters iframe').evaluate(el => document.hasFocus() && document.activeElement === el))
+  assert.ok(await edit.evaluate(el => document.hasFocus() && document.activeElement === el))
   const again = await open()
   assert.deepEqual(await again.evaluate(() => {
     const p = window.J.ui.project

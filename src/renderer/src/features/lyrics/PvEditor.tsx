@@ -112,6 +112,11 @@ export function PvEditor({ launch, s, example, en, day, reduce, close }: Props) 
     modal.addEventListener('pv-ready', () => clearTimeout(timeout), { once: true })
     return () => {
       clearTimeout(timeout)
+      // 从子帧按 Esc 时，原生对话框关闭后焦点仍可能留在即将销毁的子帧。
+      // 先在当前对话框内交还给宿主，避免卸载子帧时连宿主文档也失焦。
+      const editor = modal.querySelector('iframe')
+      if (modal.open && editor && document.activeElement === editor && document.hasFocus())
+        modal.querySelector<HTMLButtonElement>('.pv-top .fx-back')?.focus({ preventScroll: true })
       modal.close()
       wire.current?.close()
       wire.current = undefined

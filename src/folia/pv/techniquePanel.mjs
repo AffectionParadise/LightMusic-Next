@@ -33,6 +33,29 @@ function closeCutPick() {
   // 筛选手法库会重建共享观察器，不能让仍在显示的镜头缩略图停在旧帧。
   adapt('  resetPreviewWatch();', "  resetPreviewWatch();\n  if (cutPick.g) queueThumbs($('cutPickGrid'));")
 
+  // 复用编辑器原有的帧循环。导出中它暂停绘制、结束后自然恢复，原来独立的缩略图
+  // 循环会在导出时永久退出，直到下次滚动或换页。保留首帧直绘和原有的 70 毫秒间隔。
+  adapt('let previewObs = null, previewRaf = 0, previewLast = 0;', 'let previewObs = null, previewLast = 0;')
+  adapt('  if (S.need) { S.need = false; draw(); }',
+    '  if (S.need) { S.need = false; draw(); }\n  if (previewLive.size && now - previewLast >= 70 && !document.hidden && techPaneOpen()) drawThumbs(now);')
+  adapt('    kickPreviewLoop();\n', '')
+  adapt("    if (b.dataset.tab === 'tech') kickPreviewLoop();\n", '')
+  adapt("document.addEventListener('visibilitychange', () => { if (!document.hidden) kickPreviewLoop(); });\n", '')
+  adapt(/function kickPreviewLoop\(\) \{[\s\S]*?\n\}/, `function drawThumbs(now) {
+  previewLast = now;
+  for (const cv of previewLive) {
+    if (!cv.isConnected) { previewLive.delete(cv); continue; }
+    const g = cv.dataset.g, k = cv.dataset.k;
+    if (g && k) paintTechCanvas(cv, g, k, now);
+  }
+}`)
+  // 每张卡每帧只取一次编排。就绪是状态，重复写同一个值仍会触发属性观察器。
+  adapt('function paintTechCanvas(cv, g, k, t) {\n  const plan = getPreviewPlan(g, k);',
+    'function paintTechCanvas(cv, g, k, now) {\n  const plan = getPreviewPlan(g, k);\n  const t = previewTime(plan, g, now);')
+  adapt('if (!cv.dataset.ready && cv.dataset.g && cv.dataset.k) paintTechCanvas(cv, cv.dataset.g, cv.dataset.k, previewTime(getPreviewPlan(cv.dataset.g, cv.dataset.k), cv.dataset.g, now));',
+    'if (!cv.dataset.ready && !S.exporting && !document.hidden && cv.dataset.g && cv.dataset.k) paintTechCanvas(cv, cv.dataset.g, cv.dataset.k, now);')
+  adapt("  cv.dataset.ready = '1';", "  if (cv.dataset.ready !== '1') cv.dataset.ready = '1';")
+
   // 筛选只临时展开命中的组。替换列表前读取上一屏的真实展开状态，避免异步 toggle 迟到或尚未触发。
   adapt('const openGroups = new Set();', 'const openGroups = new Set();\nlet filteringTech = false;')
   adapt("J.resetChecks(); box.innerHTML = '';", `

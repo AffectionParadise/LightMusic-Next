@@ -124,6 +124,63 @@ export async function checkEditing({ frame, w, app, en, shot, pick, waitFile, st
   await shot('editing-compact')
 }
 
+async function checkShotMotion(frame, grid, original) {
+  await using progress = await grid.evaluateHandle((node, canvases) => {
+    // 就绪只写一次。只数原画布实际完成的绘制，不能把重复写属性当作动画仍在运行。
+    const renderer = window.J.Renderer.prototype
+    const originalFrame = renderer.frame
+    const seen = new WeakSet()
+    let redundant = 0
+    const observer = new MutationObserver(records => {
+      redundant += records.filter(r => canvases.has(r.target) && r.oldValue === '1').length
+    })
+    observer.observe(node, { subtree: true, attributes: true, attributeFilter: ['data-ready'], attributeOldValue: true })
+    function paint(ctx) {
+      const result = Reflect.apply(originalFrame, this, arguments)
+      if (canvases.has(ctx.canvas) && ctx.canvas.isConnected) {
+        if (seen.has(ctx.canvas)) state.painted = true
+        seen.add(ctx.canvas)
+      }
+      return result
+    }
+    const state = {
+      painted: false,
+      stop() {
+        if (renderer.frame === paint) renderer.frame = originalFrame
+        observer.disconnect()
+        return redundant
+      }
+    }
+    renderer.frame = paint
+    return state
+  }, original)
+  let redundant
+  try {
+    await frame.waitForFunction(state => state.painted, progress)
+  } finally {
+    // 若页面先退出，保留等待绘制的原始错误。正常路径仍要求拿到实际计数。
+    redundant = await progress.evaluate(state => state.stop()).catch(() => undefined)
+  }
+  assert.equal(redundant, 0, '已经就绪的缩略图不应逐帧重写就绪标记')
+}
+
+export async function exportWithShotOpen(frame, encode) {
+  // 保持原镜头卡片在场，避免换页或滚动触发的重新观察掩盖导出结束后停绘。
+  const trigger = frame.locator('#cutInfo button[data-g=layout]')
+  await trigger.click()
+  const grid = frame.locator('#cutPickGrid')
+  await grid.locator('canvas[data-ready="1"]').first().waitFor({ state: 'attached' })
+  await using original = await grid.evaluateHandle(node => new Set(node.querySelectorAll('canvas')))
+  const result = await encode()
+  await frame.waitForFunction(() => !window.J.ui.exporting && !window.J.busy())
+  await checkShotMotion(frame, grid, original)
+  await frame.locator('#cutPickClose').click()
+  assert.equal(await grid.locator('canvas').count(), 0)
+  assert.ok(await trigger.evaluate(node => document.activeElement === node))
+  console.log('视频导出后镜头缩略图在原卡片上恢复绘制，关闭后焦点归还')
+  return result
+}
+
 async function checkShotFilter(frame, grid, filter) {
   // 手法库和镜头选择器共享绘制观察器。等右侧旧列表确实卸载后，再检查原画布能否连续完成两次绘制。
   await using original = await grid.evaluateHandle(node => new Set(node.querySelectorAll('canvas')))
@@ -131,24 +188,7 @@ async function checkShotFilter(frame, grid, filter) {
     await using oldGroup = await frame.locator('#techLists details').first().elementHandle()
     await filter.fill(query)
     await frame.waitForFunction(node => !node.isConnected, oldGroup)
-    await using progress = await grid.evaluateHandle((node, canvases) => {
-      const seen = new WeakSet()
-      const state = { painted: false }
-      const observer = new MutationObserver(records => {
-        for (const { target } of records) {
-          if (!target.isConnected || !canvases.has(target)) continue
-          if (seen.has(target)) {
-            state.painted = true
-            observer.disconnect()
-            return
-          }
-          seen.add(target)
-        }
-      })
-      observer.observe(node, { subtree: true, attributes: true, attributeFilter: ['data-ready'] })
-      return state
-    }, original)
-    await frame.waitForFunction(state => state.painted, progress)
+    await checkShotMotion(frame, grid, original)
     assert.ok(await filter.evaluate(node => document.activeElement === node))
     assert.ok(await original.evaluate(nodes => nodes.size === 364 && [...nodes].every(n => n.isConnected)))
   }
