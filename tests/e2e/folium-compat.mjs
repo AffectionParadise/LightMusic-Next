@@ -18,7 +18,8 @@ import {
 } from '../helpers/folium-observer.mjs'
 import { delayFirstSignal, installPaintDelay, simulateBusySignal, verifyPaintDelay } from '../helpers/folium-paint-delay.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
-import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
+import { withFrameRemoval } from '../helpers/pv-preview.mjs'
+import { captureCompositor, compareFoliumStalls, compareStyleReturn, watchFoliumClocks } from '../helpers/folium-trace.mjs'
 import { glassTestCover, observeGlassCover, verifyGlassCover } from '../helpers/folium-cover.mjs'
 import { watchExclusiveSink, watchTapDelivery, watchStyleReturn } from '../helpers/folium-output.mjs'
 
@@ -512,22 +513,33 @@ try {
     }, token)
     await w.evaluate(watchStyleReturn, { token, count: catalog.styles.length })
   }
-  await w.keyboard.press('Escape')
-  await w.locator('.fx-workspace').waitFor({ state: 'detached' })
-  assert.equal(studio.isDetached(), true)
+  // 宿主先移除工作室时，跨进程的原舞台卸载通知可能仍在路上。按同一次操作的剩余时限核对。
+  await withFrameRemoval(w, studio, async () => {
+    await w.keyboard.press('Escape')
+    await w.locator('.fx-workspace').waitFor({ state: 'detached' })
+  })
   if (endpoint) await w.waitForFunction(() => window.foliumReturn.completeMs != null)
   const after = await running()
   await mainReport(r => r.session === after.session && r.consumed > after.consumed)
   console.log('after', JSON.stringify(after))
   const closed = await verifyRoute('close')
   if (endpoint) {
-    const result = await w.evaluate(() => window.foliumReturn)
-    const { sink, times } = await app.evaluate((_, id) => ({
-      sink: globalThis.foliumOutputs.at(-1), times: globalThis.foliumArrivals[id]
-    }), closed.token)
-    const pcm = compareFoliumStalls([], times)
-    console.log('return', JSON.stringify({ ...result, pcm, sink }))
+    const { tapTimes, ...result } = await w.evaluate(() => {
+      const snapshot = window.foliumReturn
+      delete window.foliumReturn
+      return snapshot
+    })
+    const { sink, times } = await app.evaluate((_, id) => {
+      const times = globalThis.foliumArrivals[id]
+      globalThis.foliumArrivals = undefined
+      return { sink: globalThis.foliumOutputs.at(-1), times }
+    }, closed.token)
+    const pcm = compareStyleReturn(result, times)
+    const tap = compareStyleReturn(result, tapTimes)
+    console.log('return', JSON.stringify({ ...result, tap, pcm, sink }))
     assert.equal(result.token, closed.token)
+    assert.equal(tap.max, result.tapMax)
+    assert.equal(tap.blocks, result.tapBlocks + 1)
     assert.ok(pcm.blocks >= 4 && result.tapBlocks >= 3 && sink?.writes > 0)
     assert.deepEqual(await w.locator('.styles [data-edit]').evaluateAll(nodes => nodes.map(n => n.dataset.edit)),
       catalog.styles.map(item => item.id))

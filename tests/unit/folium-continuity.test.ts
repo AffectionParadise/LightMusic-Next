@@ -6,7 +6,20 @@ const { observeEmbeddedDraws, observeStageDocument } = await import(observer)
 const paint = '../helpers/folium-paint-delay.mjs'
 const { delayFirstSignal, installPaintDelay, simulateBusySignal } = await import(paint)
 const trace = '../helpers/folium-trace.mjs'
-const { captureCompositor, compareFoliumStalls, summarizeTrace, watchFoliumClocks } = await import(trace)
+const { captureCompositor, compareFoliumStalls, compareStyleReturn, summarizeTrace, watchFoliumClocks } = await import(trace)
+
+it('返回样式目录只把跨界收包间隔的相交部分分给各阶段，同时保留按键前和完成后的原始峰值', () => {
+  const span = { keyAt: 600, firstAt: 650, completeAt: 800 }
+  const delivery = compareStyleReturn(span, [300, 520, 580, 700, 780, 820, 970])
+  expect(delivery).toMatchObject({ blocks: 7, max: 220, over100: 3 })
+  expect(delivery.rows).toEqual([
+    { key: 'first', at: 600, gap: 50, covered: true, blocks: 0, max: 120, overlapMs: 50 },
+    { key: 'remaining', at: 650, gap: 150, covered: true, blocks: 2, max: 120, overlapMs: 50 }
+  ])
+  expect(compareStyleReturn({ ...span, firstAt: 800 }, [610, 710]).rows).toEqual([
+    { key: 'first', at: 600, gap: 200, covered: false, blocks: 2, max: 100, overlapMs: 0 }
+  ])
+})
 
 it('繁忙注入只替换当前补绘首次成功的零等待查询，不覆盖原生繁忙、失败与正常帧', () => {
   let result = 1

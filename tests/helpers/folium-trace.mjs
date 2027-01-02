@@ -33,15 +33,27 @@ export function watchFoliumClocks() {
 // 比较的是主进程交付间隔与画面时段，不能据此判断硬件缓冲是否耗尽。
 // 两端统一使用毫秒纪元，端点相接不算重叠。播放开始和结束附近可能缺少完整的收包覆盖。
 export function compareFoliumStalls(draws, arrivals) {
-  const rows = []
+  const spans = []
   for (const [side, draw] of draws.entries()) {
     for (const key of ['tickStalls', 'stalls', 'packetStalls', 'packetDelays']) {
-      for (const { at, gap } of draw[key] ?? []) {
-        rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
-          blocks: 0, max: 0, overlapMs: 0 })
-      }
+      for (const { at, gap } of draw[key] ?? []) spans.push({ side, key, at, gap })
     }
   }
+  return compareIntervals(spans, arrivals)
+}
+
+// 总计保留按键前和目录完成后的观察时间。跨阶段的间隔只按相交时长归入各段。
+export function compareStyleReturn({ keyAt, firstAt, completeAt }, arrivals) {
+  const spans = [{ key: 'first', at: keyAt, gap: firstAt - keyAt }]
+  if (completeAt > firstAt) spans.push({ key: 'remaining', at: firstAt, gap: completeAt - firstAt })
+  return compareIntervals(spans, arrivals)
+}
+
+function compareIntervals(spans, arrivals) {
+  const rows = spans.map(span => ({
+    ...span, covered: arrivals[0] <= span.at && arrivals.at(-1) >= span.at + span.gap,
+    blocks: 0, max: 0, overlapMs: 0
+  }))
   let max = 0, over100 = 0
   for (const [index, time] of arrivals.entries()) {
     const before = arrivals[index - 1] ?? time

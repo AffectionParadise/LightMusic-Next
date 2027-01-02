@@ -109,7 +109,7 @@ it('采集探针分开统计音频图推进与事件交付，忽略其他处理�
   open('light-signal').send(3)
   const tap = open('light-tap')
   tap.send(1)
-  const closing = { token: 1, tapBlocks: 0, tapMax: 0 }
+  const closing = { token: 1, tapBlocks: 0, tapMax: 0, tapTimes: [] }
   Reflect.set(page, 'foliumReturn', closing)
   advance(141)
   tap.context.currentTime = 0.032
@@ -123,7 +123,7 @@ it('采集探针分开统计音频图推进与事件交付，忽略其他处理�
   expect(result()[2]).toMatchObject({ count: 1, over100: 0, max: 0 })
   advance(200)
   tap.send(2)
-  expect(closing).toEqual({ token: 1, tapBlocks: 1, tapMax: 141, graphMs: 32 })
+  expect(closing).toEqual({ token: 1, tapBlocks: 1, tapMax: 141, graphMs: 32, tapTimes: [1000, 1141] })
 })
 
 it('逐秒交付下界排除补发尖峰，保留短间隔累积的时钟差并按采集令牌隔离', () => {
@@ -157,17 +157,23 @@ it('返回目录的首批操作和全部操作分别计时，最后一批完成�
   runInNewContext('(' + watchStyleReturn.toString() + ')({ token: 8, count: 35 })', {
     window: page, document: { querySelectorAll: () => ({ length: count }) },
     requestAnimationFrame: (callback: () => void) => frames.push(callback),
-    performance: { now: () => at }
+    performance: { now: () => at }, Date: { now: () => 1000 + at }
   })
   expect(frames).toHaveLength(0)
+  page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Shift' }))
+  page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape', isComposing: true }))
+  expect(frames).toHaveLength(0)
   page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+  page.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+  expect(frames).toHaveLength(1)
   for (const [time, cards] of [[15, 0], [40, 24], [57, 35]]) {
     at = time
     count = cards
     frames.shift()!()
   }
   expect(Reflect.get(page, 'foliumReturn')).toMatchObject({
-    token: 8, firstMs: 40, firstCards: 24, completeMs: 57, frameMax: 25
+    token: 8, firstMs: 40, firstCards: 24, completeMs: 57, frameMax: 25,
+    keyAt: 1000, firstAt: 1040, completeAt: 1057
   })
   expect(frames).toHaveLength(0)
 })

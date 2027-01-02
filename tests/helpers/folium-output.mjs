@@ -128,6 +128,9 @@ export function watchTapDelivery() {
             const gap = now - record.last
             const returning = window.foliumReturn
             if (returning && returning.token === data.token) {
+              // 只在返回目录的短窗口内记录时刻，保留跨过按键的首个间隔。
+              if (!returning.tapTimes.length) returning.tapTimes.push(record.last)
+              returning.tapTimes.push(now)
               returning.tapBlocks++
               if (gap > returning.tapMax) {
                 returning.tapMax = gap
@@ -156,9 +159,12 @@ export function watchTapDelivery() {
 
 // 从真实按键到目录首次可见和全部操作就位，分别记录动画帧回调。不能用自动化进程的等待时间代替。
 export function watchStyleReturn({ token, count }) {
-  const result = window.foliumReturn = { token, tapBlocks: 0, tapMax: 0, frameMax: 0 }
-  window.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return
+  const result = window.foliumReturn = { token, tapBlocks: 0, tapMax: 0, tapTimes: [], frameMax: 0 }
+  window.addEventListener('keydown', function onKey(event) {
+    if (event.key !== 'Escape' || event.isComposing) return
+    window.removeEventListener('keydown', onKey, { capture: true })
+    // 跨进程与收包时刻对齐用系统时间，帧间耗时仍用单调时钟。
+    result.keyAt = Date.now()
     const start = performance.now()
     let last = start
     function sample() {
@@ -167,12 +173,15 @@ export function watchStyleReturn({ token, count }) {
       last = now
       const cards = document.querySelectorAll('.styles [data-edit]').length
       if (cards && result.firstMs === undefined) {
+        result.firstAt = Date.now()
         result.firstMs = Math.round(now - start)
         result.firstCards = cards
       }
-      if (cards === count) result.completeMs = Math.round(now - start)
-      else if (now - start < 12000) requestAnimationFrame(sample)
+      if (cards === count) {
+        result.completeAt = cards === result.firstCards ? result.firstAt : Date.now()
+        result.completeMs = Math.round(now - start)
+      } else if (now - start < 12000) requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-  }, { capture: true, once: true })
+  }, { capture: true })
 }
