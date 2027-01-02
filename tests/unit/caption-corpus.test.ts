@@ -25,6 +25,20 @@ it(
     }
     // 区分直接导入与用户辅助结果。第二轮调整的时间不计入首轮兼容性统计。
     const assisted: Record<string, string[]> = { frames: [], fromEnd: [], fromStart: [], unresolved: [] }
+    // 转换进程超时和成功返回空轨都要判失败，保留阶段与耗时，避免只报告缺失的文件总数。
+    const inspect = async (stage: '直接导入' | '辅助导入', ...args: Parameters<typeof captionFile>) => {
+      const start = performance.now()
+      const file = args[0].slice(root.length + 1)
+      try {
+        const tracks = await captionFile(...args)
+        if (!tracks[0]?.cues.length) console.error(stage, file, '空轨', Math.round(performance.now() - start))
+        return tracks
+      } catch (error) {
+        const { name, code, killed, signal } = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string }
+        console.error(stage, file, { name, code, killed, signal, ms: Math.round(performance.now() - start) })
+        return []
+      }
+    }
     const check = (rows: Awaited<ReturnType<typeof captionFile>>[number]['cues']) => {
       if (rows.length !== 5) return 'missing'
       if (
@@ -51,13 +65,14 @@ it(
             continue
           }
           // Phoenix 写入器使用帧号，导入对话框还可选择十分之一秒。
-          const tracks = await captionFile(
+          const tracks = await inspect(
+            '直接导入',
             join(root, file),
             25,
             'auto',
             undefined,
             file.endsWith('.pjs')
-          ).catch(() => [])
+          )
           const rows = tracks[0]?.cues || []
           const status = check(rows)
           result[status].push(status === 'matched' ? name : file)
@@ -65,14 +80,15 @@ it(
             // 生成器在迭代中途改变全局帧率。UTX 和方括号变体均未嵌入帧率。
             const frames = ['UnknownSubtitle70', 'UtxFrames'].includes(name)
             const fromEnd = name.startsWith('F4')
-            const adjusted = await captionFile(
+            const adjusted = await inspect(
+              '辅助导入',
               join(root, file),
               frames ? 24 : 25,
               'auto',
               undefined,
               frames,
               frames ? {} : { holdSeconds: 2.5, anchorEnd: fromEnd }
-            ).catch(() => [])
+            )
             const kind = frames ? 'frames' : fromEnd ? 'fromEnd' : 'fromStart'
             assisted[check(adjusted[0]?.cues || []) === 'matched' ? kind : 'unresolved'].push(file)
           }

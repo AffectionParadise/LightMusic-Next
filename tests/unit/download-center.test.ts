@@ -1019,7 +1019,7 @@ it.each([false, true])('正文提前结束时沿用同一 HQ 的有效断点，�
     expect(lib.s.jobs[0]).toMatchObject({
       state: '已完成', actualSource: source, actualQuality: 'MP3 · ≈320 kbps', resumedBytes: 4096
     })
-    expect(readFileSync(lib.published.a)).toEqual(high)
+    expect(readFileSync(lib.published.a).equals(high)).toBe(true)
   } finally {
     open.mockRestore()
   }
@@ -1034,6 +1034,7 @@ it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临
     Object.assign(lib.s.prefs, { downloadQuality: 999000, playQuality: 128000, connectionRetries: 1 })
     const headers = { 'content-type': 'audio/mpeg', etag: '"hq"', 'content-length': String(high.length) }
     let first = true, failed = false, restored = false
+    const phase = () => mode + ' ' + (lib.s.jobs[0]?.phase ?? lib.s.jobs[0]?.state ?? '未入队')
     const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async (_, range, __, level) => {
       if (first) {
         first = false
@@ -1058,7 +1059,7 @@ it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临
       d.add('a')
       await vi.waitFor(() => expect(lib.s.jobs[0].bytes).toBe(4096), { timeout: 3200 })
       await op('pause', ['a'])
-      await vi.waitFor(() => expect(d.running.size).toBe(0))
+      await idle.wait(d, phase)
       expect(lib.s.jobs[0]).toMatchObject({ actualQuality: 'MP3 · ≈320 kbps', checkpointBytes: 4096 })
       lib.s.prefs.downloadQuality = 128000
       if (mode === '重启后恢复') {
@@ -1069,7 +1070,7 @@ it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临
         d = new Downloads(lib, idle.refresh)
       }
       await op('resume', ['a'])
-      await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+      await idle.wait(d, phase, performance.now(), 3500)
       const job = lib.s.jobs[0]
       expect(open.mock.calls[1][1]).toBe('bytes=4096-')
       expect(open.mock.calls[1][7]).toBe('"hq"')
@@ -1082,15 +1083,15 @@ it.each(['忽略范围', '版本变化', '重启后恢复', '仍然降档', '临
         expect(lib.published.a).toBeUndefined()
         restored = true
         d.retry(job.id)
-        await vi.waitFor(() => expect(d.running.size).toBe(0), { timeout: 3500 })
+        await idle.wait(d, phase, performance.now(), 3500)
         expect(lib.s.jobs[0]).toMatchObject({
           state: '已完成', resumedBytes: 4096, actualQuality: 'MP3 · ≈320 kbps', requested: 999000
         })
-        expect(readFileSync(lib.published.a)).toEqual(high)
+        expect(readFileSync(lib.published.a).equals(high)).toBe(true)
       } else {
         expect(job).toMatchObject({ state: '已完成', actualQuality: 'MP3 · ≈320 kbps', requested: 999000,
           resumedBytes: mode === '临时故障' ? 4096 : 0 })
-        expect(readFileSync(lib.published.a)).toEqual(high)
+        expect(readFileSync(lib.published.a).equals(high)).toBe(true)
       }
     } finally {
       open.mockRestore()

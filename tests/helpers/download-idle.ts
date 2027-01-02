@@ -7,7 +7,12 @@ export function downloadIdle() {
   function refresh() {
     check?.()
   }
-  async function wait(queue: Pick<Downloads, 'running' | 'shutdown'>, phase: () => string, began = performance.now()) {
+  async function wait(
+    queue: Pick<Downloads, 'running' | 'shutdown'>,
+    phase: () => string,
+    began = performance.now(),
+    limitMs = 1000
+  ) {
     if (check) throw Error('同一下载队列已有等待任务')
     let timer: ReturnType<typeof setTimeout> | undefined
     let cleanup: Promise<void> | void = undefined
@@ -18,7 +23,7 @@ export function downloadIdle() {
           const error = Error('下载等待超时 ' + phase())
           reject(error)
           cleanup = queue.shutdown()
-        }, Math.ceil(1000 - (performance.now() - began)))
+        }, Math.ceil(limitMs - (performance.now() - began)))
         check = () => {
           // 以槽位实际交还的通知计时。后续微任务的调度延迟不属于下载，迟到的通知仍按原时限判失败。
           if (queue.running.size) return
@@ -29,7 +34,7 @@ export function downloadIdle() {
         check()
       })
       expect(queue.running.size).toBe(0)
-      expect(elapsed, phase()).toBeLessThanOrEqual(1000)
+      expect(elapsed, phase()).toBeLessThanOrEqual(limitMs)
     } finally {
       clearTimeout(timer)
       check = undefined
