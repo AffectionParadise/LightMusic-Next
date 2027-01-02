@@ -1,17 +1,15 @@
 // 用独立本地音频让首次按需加载失败一次。只观察应用的自动恢复，禁止驱动重复发起同一切换。
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { activeStage, bindStage, launchStage } from '../helpers/folia-session.mjs'
 
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-stage-recovery-'))
+await using profile = await temporaryProfile('lm-stage-recovery-')
 const { app, id, software } = await launchStage(profile.path)
-const proc = app.process()
+await using appSession = ownApplication(app)
 const failures = []
 let win
 try {
-  const page = await app.firstWindow()
+  const page = await appSession.firstWindow()
   const send = command => page.evaluate(cmd => window.light.send(cmd), command)
   const clock = () => page.evaluate(async () => {
     const { time, session, playing } = await window.light.initial()
@@ -170,16 +168,11 @@ try {
     }
   }
 } finally {
-  // 销毁 webContents 前释放订阅。断言中断时也必须执行，且仍要检查 Electron 原生退出码。
-  try {
-    await win?.evaluate(win => {
-      if (globalThis.samples && !win.webContents.isDestroyed()) win.webContents.endFrameSubscription()
-    })
-  } finally {
-    await app.close()
-  }
+  // 先释放合成订阅，再由应用会话核验原生进程退出，最后释放临时资料。
+  await win?.evaluate(win => {
+    if (globalThis.samples && !win.webContents.isDestroyed()) win.webContents.endFrameSubscription()
+  })
 }
-assert.equal(proc.exitCode, 0)
 
 // 只跟踪当前可见画布的最终绘制。雾笺的离屏纹理和月落星阶同帧的多次叠加不重复计数。
 async function checkPainting(frame, mode) {

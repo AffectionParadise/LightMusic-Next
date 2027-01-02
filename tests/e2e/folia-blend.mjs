@@ -1,22 +1,23 @@
 // 覆盖相邻滤色舞台、连续打断、正片叠底和关闭混合。只检查稳定后的样式会漏掉交接时的单帧黑底。
 import assert from 'node:assert/strict'
-import { mkdtempDisposableSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { activeStage, launchStage } from '../helpers/folia-session.mjs'
 
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-stage-blend-'))
+await using profile = await temporaryProfile('lm-stage-blend-')
 const { app, id } = await launchStage(profile.path)
-const proc = app.process()
+await using appSession = ownApplication(app)
 let win
 try {
-  const page = await app.firstWindow()
+  const page = await appSession.firstWindow()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.locator('main > header').waitFor()
   const send = command => page.evaluate(cmd => window.light.send(cmd), command)
   const select = style => send({ type: 'settings', patch: { style } })
-  const modes = ['002-starfield', '010-embers', '031-cube', '067-etch', '083-frost', '099-bioluma', '510-blockwall']
+  const modes = [
+    '002-starfield', '010-embers', '031-cube', '067-etch', '083-frost', '099-bioluma', '510-blockwall',
+    '628-paperflash', '629-motionpath'
+  ]
     .map(name => 'mod:lizi-' + name + ':stage')
   await send({ type: 'play', ids: [id] })
   await select(modes[0])
@@ -111,10 +112,5 @@ try {
   await blend('screen')
   assert.deepEqual(errors, [])
 } finally {
-  try {
-    await win?.evaluate(win => win.webContents.endFrameSubscription())
-  } finally {
-    await app.close()
-  }
+  await win?.evaluate(win => win.webContents.endFrameSubscription())
 }
-assert.equal(proc.exitCode, 0)

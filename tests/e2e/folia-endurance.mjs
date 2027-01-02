@@ -1,7 +1,7 @@
 // 在 npm run build 后运行。Apple Silicon 实机验收须显式传入 --apple-silicon，托管虚拟机仅作补充。
 import { _electron as electron } from 'playwright'
-import { mkdirSync, mkdtempDisposableSync, writeFileSync, openSync, closeSync, writeSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync, openSync, closeSync, writeSync } from 'node:fs'
+import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { graphics } from '../helpers/folia-gpu.mjs'
@@ -16,7 +16,7 @@ const trio = process.argv.includes('--trio')
 const releaseProfile = process.argv.includes('--release-profile')
 assert.ok(!releaseProfile || trio, '--release-profile requires --trio')
 const duration = Math.ceil(minutes * 60) + (releaseProfile ? 600 : 240)
-using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-endurance-'))
+await using profile = await temporaryProfile('lm-endurance-')
 const id = 'd'.repeat(64)
 const path = join(profile.path, id + '.wav')
 // 流式写入临时样本，避免长测时为整场音频分配内存。
@@ -90,17 +90,19 @@ const save = () => writeFileSync(join(output, 'results.json'), JSON.stringify(re
 const args = [resolve('.'), '--mute-audio']
 if (process.platform === 'win32') args.push('--disable-audio-output')
 const app = await electron.launch({ args, env })
+await using appSession = ownApplication(app)
 const percentile = (values, p) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * p)]
 const mean = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null)
 
 try {
-  const page = await app.firstWindow()
+  const page = await appSession.firstWindow()
   page.setDefaultTimeout(16000)
   page.on('crash', () => {
     report.issues.push('player renderer crashed')
     console.log('::error title=Playback::player renderer crashed')
   })
   await page.locator('main > header').waitFor()
+  await appSession.rememberDocument('main > header')
   const device = (report.device = await graphics(app, page))
   verifyMachine(device)
   console.log('::notice title=Renderer::' + JSON.stringify(device))
@@ -630,6 +632,8 @@ try {
     }
   }
 } catch (error) {
+  // 连接中断时独立核对原生窗口与文档，保留原异常，不能把重启后的片段拼成长测。
+  if (await appSession.disconnected(error).catch(() => false)) report.connectionLost = true
   const line = error.stack?.match(/folia-endurance\.mjs:(\d+)/)?.[1]
   console.log('::error title=Endurance::' + error.name + ' at line ' + line + ' ' + error.message.split('\n')[0].slice(0, 150))
   throw error
@@ -637,5 +641,4 @@ try {
   sampling = false
   clearTimeout(poll)
   save()
-  await app.close()
 }
