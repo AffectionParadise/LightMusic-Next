@@ -7,7 +7,7 @@ import { EffectStudio } from '../lyrics/EffectStudio'
 import { regularLabels, regularSearch } from '../../../../shared/regularLyrics'
 import { sameAppearance } from '../../../../shared/regularAppearance'
 import type { Theme } from '../../../../core/theme'
-import { useEffect, useState, useLayoutEffect, useRef } from 'react'
+import { startTransition, useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
 import { SettingExplanation } from './SettingExplanation'
 import { Check } from 'lucide-react'
@@ -92,8 +92,15 @@ export function StyleDialog({
   function backToStyles() {
     // 从目录进入的编辑器必须立即恢复原来的卡片和精确滚动位置，包括最后一行。
     const direct = !styleOrigin.current && id === 'current'
-    setReturningToTop(direct)
-    if (direct) styleOrigin.current = { top: 0, selector: '.style-tune-current' }
+    if (direct) {
+      // 从播放页首次返回时还要卸载预览和参数页，允许目录的首次渲染让出主线程。
+      startTransition(() => {
+        setReturningToTop(true)
+        editStyle('')
+      })
+      return
+    }
+    setReturningToTop(false)
     editStyle('')
     if (fromSearch) open('style')
   }
@@ -139,7 +146,8 @@ export function StyleDialog({
   useBrowsePosition(dialog, !editing && !styleFilter ? 'styles.' + styleScope : '', undefined, '.body')
   // 从具体效果返回优先于此前保存的标签位置。
   useLayoutEffect(() => {
-    const origin = styleOrigin.current
+    // 只在目录已提交后选择默认焦点，过渡期间重复按返回键仍按同一入口处理。
+    const origin = styleOrigin.current ?? (returningToTop ? { top: 0, selector: '.style-tune-current' } : undefined)
     const body = dialog.current?.querySelector('.body')
     if (!body || editing || !origin) return
     styleOrigin.current = undefined
@@ -149,7 +157,7 @@ export function StyleDialog({
       body.querySelector<HTMLElement>('.style-tools input')
     target?.focus({ preventScroll: true })
     if (target && id === 'current' && origin.top === 0) target.scrollIntoView({ block: 'nearest' })
-  }, [dialog, editing, id])
+  }, [dialog, editing, id, returningToTop])
 
   const motion = useMotion(p)
   const stylePane = useRef<HTMLDivElement>(null)
