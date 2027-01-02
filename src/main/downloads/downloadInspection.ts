@@ -6,7 +6,8 @@ import { audioLevels, deliveredLevel, isHiRes } from '../../shared/quality'
 
 const blockSize = 1024 * 1024
 
-async function readDigest(path: string, signal?: AbortSignal, expected?: number) {
+async function readDigest(path: string, signal?: AbortSignal, expected?: number, header?: Buffer) {
+  let bytes = 0
   const hash = createHash('sha256')
   let single: Buffer | undefined
   let first = true
@@ -14,15 +15,24 @@ async function readDigest(path: string, signal?: AbortSignal, expected?: number)
   for await (const chunk of createReadStream(path, { signal, highWaterMark: blockSize })) {
     signal?.throwIfAborted()
     hash.update(chunk)
+    if (header && bytes < header.length) chunk.copy(header, bytes)
+    bytes += chunk.length
     single = first && chunk.length === expected ? chunk : undefined
     first = false
   }
   signal?.throwIfAborted()
-  return { digest: hash.digest('hex'), single }
+  return { digest: hash.digest('hex'), single, bytes }
 }
 
 export async function checksum(path: string, signal?: AbortSignal) {
   return (await readDigest(path, signal)).digest
+}
+
+// 校验断点时顺便取得文件头。只接受读到末尾且总长一致的副本，短读不能留下未核验的前缀。
+export async function checkpointDigest(path: string, length: number, header?: Buffer) {
+  const { digest, bytes } = await readDigest(path, undefined, undefined, header)
+  if (bytes !== length) throw Error('incomplete checkpoint')
+  return digest
 }
 
 // 部分来源仅返回容器，缺时长和音质档位。采用音频解析器测得的码率，不使用请求的下载档位。

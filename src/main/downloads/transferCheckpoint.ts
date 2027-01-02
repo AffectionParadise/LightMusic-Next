@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { checksum } from './downloadInspection'
+import { checkpointDigest } from './downloadInspection'
 import { pipeline } from 'node:stream/promises'
 import { constants, createReadStream, createWriteStream } from 'node:fs'
 import { copyFile, lstat, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
@@ -170,7 +170,7 @@ export class TransferCheckpoint {
         !Number.isSafeInteger(value.size) ||
         part.size !== value.bytes ||
         !value.bytes ||
-        value.digest !== (await checksum(this.file))
+        value.digest !== (await checkpointDigest(this.file, value.bytes))
       )
         throw Error()
       this.checked = value
@@ -194,12 +194,12 @@ export class TransferCheckpoint {
       response.headers.get('content-range')?.endsWith('/' + c.size) === true
     )
   }
-  async restore(temp: string, owned: () => void) {
+  async restore(temp: string, owned: () => void, header?: Buffer) {
     const c = this.checked
     if (!c) throw Error('missing checkpoint')
     await copyFile(this.file, temp, constants.COPYFILE_EXCL)
     owned()
-    if ((await checksum(temp)) !== c.digest) throw Error('checkpoint changed')
+    if ((await checkpointDigest(temp, c.bytes, header)) !== c.digest) throw Error('checkpoint changed')
     return c.bytes
   }
   // 前缀数据与元数据均落盘后才能续传。
@@ -214,7 +214,7 @@ export class TransferCheckpoint {
     if (!tag || checkpointProblem(r, size)) return
     const bytes = written ?? (await lstat(temp)).size
     if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes >= size) return
-    return this.persist(temp, { tag, source, size, bytes, resolver: downloadResolvers.get(r) })
+    return this.persist(temp, { tag, source, size, bytes, resolver: downloadResolvers.get(r) }, written === undefined)
   }
   async saveSegments(temp: string, source: string, size: number, segments: number, bytes: number) {
     if (
@@ -228,15 +228,15 @@ export class TransferCheckpoint {
       return
     return this.persist(temp, { tag: 'ts', source, size, segments, bytes })
   }
-  private async persist(temp: string, stamp: Omit<Stamp, 'digest'>) {
+  private async persist(temp: string, stamp: Omit<Stamp, 'digest'>, closed = false) {
     const { bytes } = stamp
     await mkdir(this.root, { recursive: true })
     const tmp = join(this.root, crypto.randomUUID() + '.partial')
     try {
-      // 实时快照仅覆盖文件写入器已确认的前缀。
-      await pipeline(createReadStream(temp, { end: bytes - 1 }), createWriteStream(tmp, { flags: 'wx' }))
-      if ((await lstat(tmp)).size !== bytes) throw Error('incomplete checkpoint')
-      const digest = await checksum(tmp)
+      // 已关闭的临时文件可一次复制。实时快照、分轨和分片仍只保留写入器已确认的前缀。
+      if (closed) await copyFile(temp, tmp, constants.COPYFILE_EXCL)
+      else await pipeline(createReadStream(temp, { end: bytes - 1 }), createWriteStream(tmp, { flags: 'wx' }))
+      const digest = await checkpointDigest(tmp, bytes)
       this.empty = false
       await rename(tmp, this.file)
       const data = JSON.stringify({ ...stamp, digest })

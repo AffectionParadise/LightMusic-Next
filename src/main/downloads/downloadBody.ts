@@ -1,7 +1,7 @@
 import { validMediaRange } from '../../services/media/mediaResponse'
 import { NotAvailable } from '../../services/media/mediaPolicy'
 import { container } from '../../services/media/mediaInspection'
-import { strongTag } from './transferCheckpoint'
+import { checkpointProblem, strongTag } from './transferCheckpoint'
 
 // 部分来源忽略取消请求，可选封面和歌词不得阻塞队列。
 export async function optionalAsset<T>(
@@ -57,7 +57,8 @@ export async function downloadBody(
   video: boolean,
   next: (range: string) => Promise<Response>,
   signal: AbortSignal,
-  progress: () => void
+  progress: () => void,
+  restoredHeader?: Buffer
 ) {
   const initial = spanOf(first, offset)
   if (!initial) {
@@ -68,7 +69,8 @@ export async function downloadBody(
   const firstSpan = initial
   const { total } = firstSpan
   let mime = first.headers.get('content-type') || ''
-  const extension = (header: Buffer = prefix) => {
+  const extension = () => {
+    const header = prefix
     if (video) return '.mp4'
     if (header) {
       const detected = container(header, false)
@@ -84,8 +86,29 @@ export async function downloadBody(
     if (/ogg/i.test(mime)) return '.ogg'
     return '.mp3'
   }
-  let prefix = Buffer.alloc(0)
+  // 很短的断点可能连容器标记都不完整，接收续传字节时继续补齐文件头。
+  let prefix = restoredHeader ?? Buffer.alloc(0)
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  const transient = checkpointProblem(first, total)
+  let pending: Promise<ReadableStreamReadResult<Uint8Array>> | undefined
+  const invalid = (bytes: Buffer) => /^[\s\uFEFF]*(?:[<{\[]|#EXTM3U)/i.test(bytes.toString('utf8'))
+  let firstSize: number | undefined
+  let closed = false
+  // 仅在无法保存断点时提前读一块。容量检查期间就已结束的短响应无需创建、关闭再删除临时文件。
+  // 不等第二块到达，也不提前消费可恢复的前缀。正文错误仍从原读取路径抛出。
+  if (!offset && first.status === 200 && (transient === 'weakTag' || transient === 'noTag')) {
+    reader = first.body!.getReader()
+    pending = reader.read()
+    void pending.then(({ value }) => {
+      // 页面或错误正文交回原检查，不能把来源拒绝误报为可重试的断流。
+      if (!value || !invalid(Buffer.from(value.subarray(0, 128)))) firstSize = value?.length ?? 0
+    }).catch(() => {})
+    void reader.closed.then(() => { closed = true }).catch(() => {})
+  }
+  const checkInitial = () => {
+    signal.throwIfAborted()
+    if (closed && firstSize !== undefined && firstSize < total) throw new PrematureDownloadEnd('incomplete')
+  }
   const cancel = () => {
     void reader?.cancel().catch(() => {})
   }
@@ -94,19 +117,20 @@ export async function downloadBody(
     let response = first
     let span = firstSpan
     for (let part = 0; ; part++) {
-      reader = response.body!.getReader()
+      reader ??= response.body!.getReader()
       try {
         signal.throwIfAborted()
         for (;;) {
-          const { done, value } = await reader.read()
+          const { done, value } = await (pending ?? reader.read())
+          pending = undefined
           if (done) break
           if (!value.length) continue
           progress()
           received += value.length
           if (span.end && received > span.end) throw Error('incomplete')
-          if (!offset && prefix.length < 128) {
+          if (prefix.length < 128) {
             prefix = Buffer.concat([prefix, value.subarray(0, 128 - prefix.length)])
-            if (/^[\s\uFEFF]*(?:[<{\[]|#EXTM3U)/i.test(prefix.toString('utf8'))) throw new NotAvailable()
+            if (!offset && invalid(prefix)) throw new NotAvailable()
           }
           yield value
         }
@@ -128,5 +152,5 @@ export async function downloadBody(
       span = more
     }
   }
-  return { chunks, total, extension, cancel }
+  return { chunks, total, extension, cancel, checkInitial, transient }
 }

@@ -1,7 +1,6 @@
 import type { IFormat } from 'music-metadata'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { open } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { EmptyMediaLink, NotAvailable } from '../../services/media/mediaPolicy'
@@ -172,10 +171,12 @@ export async function transfer(
     })
     const rangeReturned = r.status === 206
     let prefixBytes = 0
+    let header: Buffer | undefined
     if (range && checkpoint && r.status === 206) {
       if (checkpoint.accepts(r, identity(deliveredSource(recording, r)))) {
         pauseTimer()
-        prefixBytes = await checkpoint.restore(temp, owned)
+        if (!recording.video) header = Buffer.alloc(128)
+        prefixBytes = await checkpoint.restore(temp, owned, header)
         signal.throwIfAborted()
         restartTimer()
         if (process.env.LIGHTMUSIC_TAG_TEST === '1') console.error('LM_CHECK restore.' + prefixBytes)
@@ -223,7 +224,8 @@ export async function transfer(
       !!recording.video,
       (range) => continueDownload(r, range),
       signal,
-      restartTimer
+      restartTimer,
+      header?.subarray(0, prefixBytes)
     )
     if (prefixBytes) delete job.restartReason
     else if (range) job.restartReason = rangeReturned ? 'invalid' : 'range'
@@ -236,6 +238,7 @@ export async function transfer(
     pauseTimer()
     try {
       await reserveSpace(dirname(temp), Math.max(0, body.total - prefixBytes), prefs.downloadReserve)
+      body.checkInitial()
     } catch (error) {
       body.cancel()
       throw error
@@ -252,9 +255,10 @@ export async function transfer(
       target.save(temp, r, identity(job.actualSource), job.total, written).catch(() => undefined)
     let snapshot: ReturnType<typeof saveCheckpoint> | undefined
     let last = performance.now()
+    let sampled = prefixBytes
     let savedBytes = prefixBytes,
       savedAt = last
-    const transient = checkpointProblem(r, job.total)
+    const { transient } = body
     const detach =
       !prefixBytes &&
       r.status === 200 &&
@@ -269,11 +273,11 @@ export async function transfer(
         return
       }
       const now = performance.now()
-      job.speed = Math.round(
-        ((prefixBytes + writer.bytesWritten - job.bytes) * 1000) / Math.max(1, now - last)
-      )
+      const written = prefixBytes + writer.bytesWritten
+      job.speed = Math.round(((written - sampled) * 1000) / Math.max(1, now - last))
       last = now
-      job.bytes = prefixBytes + writer.bytesWritten
+      sampled = written
+      job.bytes = written
       if (
         checkpoint &&
         created &&
@@ -296,6 +300,7 @@ export async function transfer(
     try {
       let interrupted: Error | undefined
       async function* paced() {
+        let first = true
         try {
           restartTimer()
           for await (const chunk of chunks()) {
@@ -304,6 +309,19 @@ export async function transfer(
             while (live.waiting(job)) await live.waiting(job)
             signal.throwIfAborted()
             yield chunk
+            if (first && chunk.byteLength) {
+              first = false
+              // 首段可能是断流或暂停前唯一的数据。和在线暂停一样，排在本次写入之后确认，
+              // 不等半秒定时器，也不把网络已接收但尚未写入文件的字节计入进度。
+              if (!writer.destroyed && !signal.aborted && prefixBytes + chunk.byteLength < job.total)
+                writer.write(Buffer.alloc(0), error => {
+                  if (error || writer.destroyed || signal.aborted || live.waiting(job)) return
+                  const written = prefixBytes + writer.bytesWritten
+                  if (written <= job.bytes || written >= job.total) return
+                  job.bytes = written
+                  refresh(true)
+                })
+            }
             restartTimer()
           }
         } catch (error) {
@@ -370,18 +388,7 @@ export async function transfer(
         throw new NotAvailable('audio-download')
     }
     // 续传从媒体内部开始，即使范围响应标注 octet-stream，也用恢复的文件头识别类型。
-    let header: Buffer | undefined
-    if (prefixBytes && !recording.video) {
-      const file = await open(temp, 'r')
-      try {
-        const first = Buffer.alloc(128)
-        const { bytesRead } = await file.read(first, 0, first.length, 0)
-        header = first.subarray(0, bytesRead)
-      } finally {
-        await file.close()
-      }
-    }
-    const ext = body.extension(header)
+    const ext = body.extension()
     if (!recording.video) {
       const name = ext.slice(1).toUpperCase()
       const seconds = expected ?? recording.duration

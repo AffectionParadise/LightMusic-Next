@@ -1,4 +1,5 @@
 import { downloadIdle } from '../helpers/download-idle'
+import { deferred } from '../helpers/deferred'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, realpathSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -281,8 +282,14 @@ it.each([true, false])(
         vi.useRealTimers()
       }
       await idle.wait(d, () => '暂停后 ' + phase())
-      await op('resume', ['a'])
-      await idle.wait(d, () => '恢复后 ' + phase())
+      const ranges = vi.spyOn(TransferCheckpoint.prototype, 'range')
+      try {
+        await op('resume', ['a'])
+        await idle.wait(d, () => '恢复后 ' + phase())
+        expect(ranges).toHaveBeenCalledTimes(1)
+      } finally {
+        ranges.mockRestore()
+      }
       expect(lib.s.jobs[0]).toMatchObject({
         state: '已完成',
         actualSource: 'NC',
@@ -1021,6 +1028,35 @@ it.each([false, true])('正文提前结束时沿用同一 HQ 的有效断点，�
     })
     expect(readFileSync(lib.published.a).equals(high)).toBe(true)
   } finally {
+    open.mockRestore()
+  }
+})
+
+it('进度定时器排队时，仍能在首段写入后立即暂停并保存准确的断点', async () => {
+  const firstWrite = deferred<number | undefined>()
+  d = new Downloads(lib, () => {
+    idle.refresh()
+    const job = lib.s.jobs[0]
+    if (job?.bytes && job.state === '下载中') firstWrite.resolve(job.bytes)
+  })
+  const open = vi.spyOn(mediaStream, 'stream').mockImplementation(async () => new Response(
+    new ReadableStream({ start(c) { c.enqueue(Buffer.from('ID3-Au')) } }),
+    { headers: { 'content-type': 'audio/mpeg', 'content-length': '17', etag: '"song"' } }
+  ))
+  // 仅挂起周期刷新，保留文件系统、任务超时和队列完成通知的真实时序。
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const timer = setTimeout(() => firstWrite.resolve(undefined), 2000)
+  try {
+    d.add('a')
+    expect(await firstWrite.promise, '未收到正确的首次写入进度').toBe(6)
+    await op('pause', ['a'])
+    await idle.wait(d, () => '暂停首段')
+    expect(lib.s.jobs[0]).toMatchObject({ state: '已暂停', bytes: 6, checkpointBytes: 6 })
+    expect(lib.published.a).toBeUndefined()
+  } finally {
+    clearTimeout(timer)
+    vi.useRealTimers()
+    await d.shutdown()
     open.mockRestore()
   }
 })

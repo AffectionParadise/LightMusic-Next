@@ -157,16 +157,15 @@ export async function downloadRecording(
     const paused = pausedMatches.get(job)
     pausedMatches.delete(job)
     if (!provider || !(job.matchOnly || automatic)) return false
-    // 缺少可靠校验标识（如只有弱 ETag）时仍可使用已选录音，从头重新打开。
-    if (!job.checkpointBytes || !checkpoint) {
-      if (
-        paused?.source === provider &&
-        (job.matchOnly || sameRecording(reference, paused)) &&
-        rankSources(reference, [paused]).length > 0
-      )
-        return tryMatch(paused, [paused])
-      return false
-    }
+    // 同一任务在内存中还保留已选录音，无须先读一遍断点来重新搜索它。这里只恢复候选，
+    // 不复用授权或字节。传输层仍须验证前缀摘要和来源，弱标识或不匹配时从头取流。
+    if (
+      paused?.source === provider &&
+      (job.matchOnly || sameRecording(reference, paused)) &&
+      rankSources(reference, [paused]).length > 0
+    )
+      return tryMatch(paused, [paused])
+    if (!job.checkpointBytes || !checkpoint) return false
     if (!(await checkpoint.range()) || checkpoint.matches(transferIdentity(t, prefs.downloadQuality, provider)))
       return false
     const accepts = (candidate: Local) =>
@@ -174,8 +173,6 @@ export async function downloadRecording(
       checkpoint.matches(transferIdentity(candidate, prefs.downloadQuality, provider)) &&
       (job.matchOnly || sameRecording(reference, candidate))
     // 暂停期间搜索顺序可能改变。采用旧字节前重新校验录音、授权和文件版本。
-    if (paused && accepts(paused) && rankSources(reference, [paused]).length > 0)
-      return tryMatch(paused, [paused])
     if (eligible && accepts(eligible)) return tryMatch(eligible, [eligible])
     for await (const batch of alternativeBatches(reference, signal, 'download')) {
       const candidate = batch.find(accepts)
