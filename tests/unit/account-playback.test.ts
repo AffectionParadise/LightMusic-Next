@@ -1,5 +1,6 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, assert, expect, it, vi } from 'vitest'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
+import type { AccountDestination } from '../../src/main/integrations/accountTrackActions'
 import { publicInfo } from '../../src/main/library/library'
 import { remoteTrack } from '../../src/services/media/remote'
 import { chooseQueue } from '../../src/core/queue'
@@ -47,7 +48,7 @@ afterEach(() => sessions.splice(0).forEach((manager) => manager.dispose()))
 async function fixture(feed: ProviderAccount['feed'], enrich?: (tracks: Local[]) => Promise<void>) {
   const write = vi.fn((_tracks: Local[]) => true)
   const resources: Entity[] = []
-  const accept = vi.fn(async (_tracks: Local[], _play: boolean, _index?: number) => write)
+  const accept = vi.fn(async (_tracks: Local[], _destination: AccountDestination) => write)
   const manager = new SourceAccounts({
     installed: (s) => s === 'NC',
     describe: publicInfo,
@@ -120,7 +121,7 @@ it('resolves a video uploader without playing and queues the selected video only
   expect((await act({ op: 'link', key, target: 'artist' })).error).toBe('unsupported')
   expect(accept).not.toHaveBeenCalled()
   expect((await play(rows.map(row => row.key), 1)).error).toBeUndefined()
-  expect(accept).toHaveBeenCalledExactlyOnceWith(clips.map(row => row.song), true, 1)
+  expect(accept).toHaveBeenCalledExactlyOnceWith(clips.map(row => row.song), { kind: 'play', index: 1 })
   await act({ op: 'disconnect' })
   expect((await act({ op: 'link', key, target: 'entity' })).error).toBe('changed')
 })
@@ -150,13 +151,13 @@ it('plays the clicked occurrence in the ordered playlist and streams the remaini
     rows.map((row) => row.key),
     2
   )
-  const [songs, replace, index] = accept.mock.calls[0]
-  expect(replace).toBe(true)
+  const [songs, destination] = accept.mock.calls[0]
+  assert(destination.kind === 'play')
   const selected = chooseQueue(
     [],
     '',
     songs.map((t) => t.id),
-    index!,
+    destination.index,
     'source'
   )
   expect(selected.queue).toHaveLength(3)
@@ -191,7 +192,7 @@ it('skips blocked songs while keeping the chosen occurrence and continuing throu
   expect(accept).not.toHaveBeenCalled()
   let result = await play(keys, 2)
   expect(accept.mock.calls[0][0].map(t => t.title)).toEqual(['Track 2', 'Track 2'])
-  expect(accept.mock.calls[0][2]).toBe(1)
+  expect(accept.mock.calls[0][1]).toEqual({ kind: 'play', index: 1 })
   for (const n of [2, 3, 4]) {
     expect(result.continuation).toBeTruthy()
     result = await page('playlist', n, parent, result.continuation)

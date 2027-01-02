@@ -14,6 +14,17 @@ function songs(...ids: string[]) {
   }
 }
 describe('private list continuation', () => {
+  it('喜欢列表保留第一次出现的位置，整页缺详情后仍能继续', () => {
+    const first = appendPage(undefined, songs('c', 'c', 'a'), 1, 'likes')
+    const gap = appendPage(first, { ...songs(), missing: 30 }, 2, 'likes')
+    const last = appendPage(gap, { ...songs('a', 'b', 'b'), more: false }, 3, 'likes')
+    expect(gap).toMatchObject({ more: true, stopped: false, missing: 30 })
+    expect(last.items.map(row => [row.identity, row.page])).toEqual([['c', 1], ['a', 1], ['b', 3]])
+    expect(appendPage(first, songs('c', 'c', 'a'), 2, 'likes').stopped).toBe(true)
+    expect(appendPage(first, songs(), 2, 'likes').stopped).toBe(true)
+    for (const feed of ['playlist', 'recent', 'dailyHistory'] as const)
+      expect(appendPage(undefined, songs('c', 'c'), 1, feed).items).toHaveLength(2)
+  })
   it('continues past a playlist page with identified gaps but stops on an unexplained empty page', () => {
     const gap = appendPage(undefined, { ...songs(), missing: 30 }, 1, 'playlist')
     expect(gap).toMatchObject({ more: true, stopped: false, missing: 30 })

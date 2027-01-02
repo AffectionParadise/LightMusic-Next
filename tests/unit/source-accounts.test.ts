@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { SourceAccounts, accountSchema } from '../../src/main/integrations/sourceAccounts'
+import type { AccountDestination } from '../../src/main/integrations/accountTrackActions'
 import {
   listener,
   type ProviderAccount,
@@ -45,8 +46,8 @@ function fixture(overrides: Partial<ProviderAccount> = {}, platform: 'NC' | 'QQ'
     like,
     ...overrides
   }
-  const accept = vi.fn(async (songs: Local[], play: boolean) => {
-    if (!play) local.push(...songs)
+  const accept = vi.fn(async (songs: Local[], destination: AccountDestination) => {
+    if (destination.kind === 'favorites') local.unshift(...songs)
   })
   const open = vi.fn(() => {
     const signal = new AbortController()
@@ -394,9 +395,12 @@ describe('additive cloud synchronization', () => {
       error: 'uncertain',
       completed: 1
     })
-    expect([...remote]).toEqual(['11', '42'])
+    // 从末尾逐首写入，第一首已确认后，重试仅预览仍缺少的前两首。
+    expect([...remote]).toEqual(['11', '44'])
     expect(like).toHaveBeenCalledTimes(2)
-    expect((await act({ op: 'preview' })).preview).toMatchObject({ matched: 1, push: 2 })
+    expect((await act({ op: 'preview' })).preview).toMatchObject({
+      matched: 1, push: 2, uploads: ['Track 42', 'Track 43']
+    })
   })
   it('does not execute an expired sync plan', async () => {
     vi.useFakeTimers()
@@ -515,6 +519,18 @@ describe('in-app sign-in', () => {
 })
 describe('personal lists', () => {
   const user = { id: '7', name: 'me' }
+  it('网易云喜欢按账号顺序去重，详情倒序和跨页不会改变歌序', async () => {
+    const ids = Array.from({ length: 33 }, (_, i) => (i * 17) % 37 + 1)
+    const likes = { code: 200, ids: [ids[0], ...ids] }
+    const songs = ids.map(id => ({ id, name: '样本' + id, ar: [{ name: '歌手' }] }))
+    const c = client(likes, { code: 200, songs: songs.slice(0, 30).reverse() },
+      likes, { code: 200, songs: songs.slice(30).reverse() }, likes)
+    const first = await nc.feed(c, user, 'likes', 1)
+    const second = await nc.feed(c, user, 'likes', 2)
+    const order = [...first.items, ...second.items].map(item => 'song' in item && item.song.remote?.id)
+    expect(order).toEqual(ids.map(String))
+    expect(await nc.likes!(c, user)).toEqual(order)
+  })
   it('keeps same-name profiles distinct and exposes only safe facts until an explicit visit', async () => {
     const avatar = 'https://p1.music.126.net/public/portrait.jpg'
     const record = {
@@ -1328,6 +1344,25 @@ describe('QQ session reads and explicit writes', () => {
   const detail = ok({ track_info: track })
   const likes = (songlist: unknown[], total: number, extra = {}) =>
     ok({ dirinfo: { uin: 7, dirid: 201 }, songlist, total_song_num: total, ...extra })
+  it('QQ 多页喜欢与批量详情使用相同的 MID，记录包装与详情顺序不影响预览', async () => {
+    const rows = Array.from({ length: 34 }, (_, i) => ({
+      ...track, id: 100 + i, mid: 'mix_' + (i * 19 % 37), title: '曲目' + i
+    }))
+    const wrapped = rows.map((item, i) => {
+      if (i % 4 === 0) return { track: item }
+      if (i % 4 === 1) return { song: { songInfo: item } }
+      if (i % 4 === 2) return { ...item, songmid: item.mid, mid: undefined }
+      return item
+    })
+    const pages = [likes(wrapped.slice(0, 30), 34), likes(wrapped.slice(30), 34)]
+    const c = client(...pages, ...pages, ok({ tracks: wrapped.slice(0, 30).reverse() }))
+    const first = await qq.feed(c, user, 'likes', 1)
+    const second = await qq.feed(c, user, 'likes', 2)
+    const ids = rows.map(item => item.mid)
+    expect([...first.items, ...second.items].map(item => 'song' in item && item.song.remote?.id)).toEqual(ids)
+    expect(await qq.likes!(c, user)).toEqual(ids)
+    expect((await qq.resolve!(c, ids.slice(0, 30))).map(t => t.remote?.id)).toEqual(ids.slice(0, 30))
+  })
   const key = '!comment-A.0*'
   const page = (liked: number, mine = 0) =>
     ok({
@@ -1367,6 +1402,8 @@ describe('QQ session reads and explicit writes', () => {
     for (const data of [
       [likes([], 1)],
       [likes([], 0, { filter_song_num: 1 })],
+      [likes([{ ...track, songmid: 'wrong' }], 1)],
+      [likes([{ songmid: '12345' }], 1)],
       [likes([track], 2), likes([track], 2)],
       [likes([track], 2), likes([], 1)]
     ])

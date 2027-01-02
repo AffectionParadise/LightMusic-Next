@@ -23,17 +23,45 @@ type Change = {
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
 const trackSlot = (id: string) => id
 
-// 倒推每次移除前的下标。重新收藏的项已经移到开头，不能再占用原来的空位。
-function shiftUndo<T>(layers: Removed<T>[][], added: Set<string>, key: (item: T) => string) {
+// 仅主进程可依据已核验的云端列表指定前一首。时间取同一轮连续导入的首次确认时间。
+export type FavoritePlacement = { after: ReadonlyMap<string, string>; at: number }
+
+function insertTracks(existing: Set<string>, added: string[], after?: ReadonlyMap<string, string>) {
+  if (!after?.size) return { ids: [...added, ...existing] }
+  const old = [...existing]
+  const positions = new Map(old.map((id, i) => [id, i + 1]))
+  const ids: string[] = []
+  const slots: number[] = []
+  let cursor = 0
+  for (const id of added) {
+    // 已有收藏可能经过手动排序。只向前读取旧列表，两个列表内部的相对顺序均不改变。
+    const anchor = after.get(id)
+    const end = anchor ? positions.get(anchor) ?? 0 : 0
+    while (cursor < end) ids.push(old[cursor++])
+    slots.push(cursor)
+    ids.push(id)
+  }
+  return { ids: ids.concat(old.slice(cursor)), slots }
+}
+
+// 倒推每次移除前的下标。重新收藏的项已获得新位置，不能再占用原来的空位。
+function shiftUndo<T>(layers: Removed<T>[][], added: Set<string>, key: (item: T) => string, slots?: number[]) {
   let moved: number[] = []
   for (const layer of layers.reverse()) {
     const before: number[] = []
-    let cursor = 0
+    let cursor = 0, inserted = 0
     for (const [i, row] of layer.entries()) {
+      // 续批插入点按旧列表下标递增。只平移位于插入点之后的空位，并把插入点换算到上一层。
+      if (slots) {
+        while (inserted < slots.length && slots[inserted] <= row.index - i) slots[inserted++] += i
+      }
       // 较晚移除的项在这一层仍存在，换算位置时要跳过前面 i 个原始空位。
       while (cursor < moved.length && moved[cursor] + i < row.index) before.push(moved[cursor++] + i)
       if (added.has(key(row.item))) before.push(row.index)
-      else row.index += added.size - before.length
+      else row.index += (slots ? inserted : added.size) - before.length
+    }
+    if (slots) {
+      while (inserted < slots.length) slots[inserted++] += layer.length
     }
     while (cursor < moved.length) before.push(moved[cursor++] + layer.length)
     moved = before
@@ -112,7 +140,7 @@ export class Favorites {
       ? this.s.tracks[key.slice(2)]?.title
       : this.s.favorites.find((e) => resourceKey(e) === key)?.name
   }
-  setTracks(ids: string[], value?: boolean) {
+  setTracks(ids: string[], value?: boolean, placement?: FavoritePlacement) {
     const existing = new Set(this.list.ids)
     const distinct = [...new Set(ids.filter((id) => Object.hasOwn(this.s.tracks, id)))]
     if (!distinct.length) return ''
@@ -120,11 +148,11 @@ export class Favorites {
     const added = distinct.filter((id) => !existing.has(id))
     if (!added.length) return ''
     const meta = { ...this.s.favoriteMeta }
-    const at = Date.now()
+    const at = placement?.at ?? Date.now()
     for (const id of added) meta[trackKey(id)] = { at }
-    // 整批放到旧收藏前面，同批按来源列表中首次出现的顺序保留。
-    if (!this.commit({ lists: this.lists([...added, ...existing]), favoriteMeta: meta })) return ''
-    if (this.changes.length) this.retireRestored(new Set(added.map(trackKey)), 'tracks')
+    const merged = insertTracks(existing, added, placement?.after)
+    if (!this.commit({ lists: this.lists(merged.ids), favoriteMeta: meta })) return ''
+    if (this.changes.length) this.retireRestored(new Set(added.map(trackKey)), 'tracks', merged.slots)
     const first = trackKey(added[0])
     const title = this.name(first)
     return this.notify(
@@ -230,8 +258,8 @@ export class Favorites {
           : '已取消收藏 ' + count + ' 项'
     )
   }
-  private retireRestored(keys: Set<string>, kind: 'tracks' | 'resources') {
-    if (kind === 'tracks') shiftUndo(this.changes.map((change) => change.tracks), keys, trackKey)
+  private retireRestored(keys: Set<string>, kind: 'tracks' | 'resources', slots?: number[]) {
+    if (kind === 'tracks') shiftUndo(this.changes.map((change) => change.tracks), keys, trackKey, slots)
     else shiftUndo(this.changes.map((change) => change.resources), keys, resourceKey)
     this.changes = this.changes.filter((change) => {
       change.tracks = change.tracks.filter((r) => !keys.has(trackKey(r.item)))

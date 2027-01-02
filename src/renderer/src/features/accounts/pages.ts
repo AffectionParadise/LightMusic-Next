@@ -31,8 +31,14 @@ export function appendPage(
     feed === 'playlist' || feed.startsWith('recent') || feed === 'dailyHistory'
       ? undefined
       : new Set(previous?.items.map((row) => row.identity))
-  const incoming = duplicate ? [] : page.items.filter((item) => !item.identity || !seen?.has(item.identity))
-  const knownGap = ((feed === 'playlist' || feed === 'cloud') && (page.missing ?? 0) > 0) ||
+  const incoming = duplicate ? [] : page.items.filter(({ identity }) => {
+    if (!identity || !seen) return true
+    if (seen.has(identity)) return false
+    // 喜欢是集合，同一页重复也只保留首次出现的行和操作键。
+    if (feed === 'likes') seen.add(identity)
+    return true
+  })
+  const knownGap = ((feed === 'playlist' || feed === 'cloud' || feed === 'likes') && (page.missing ?? 0) > 0) ||
     (feed === 'dailyHistory' && !page.items.length)
   const stopped = duplicate || (!incoming.length && !knownGap && page.more) || (n >= 1700 && page.more)
   // 续页允许只返回条目。保留首屏的分类，显式返回空选项时仍按平台结果清空。

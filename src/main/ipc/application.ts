@@ -44,9 +44,11 @@ import type { createCatalogueQueries } from '../library/catalogueQueries'
 import type { createCatalogueView } from '../library/catalogueView'
 import { connectCatalogue } from './catalogue'
 import { type createFileImports, pickMusic } from '../library/fileImports'
+import type { Favorites } from '../library/favorites'
 
 export function connectApplication({
   lib,
+  favorites,
   refresh,
   isExiting,
   command,
@@ -73,6 +75,7 @@ export function connectApplication({
   trackArtwork
 }: {
   lib: Library
+  favorites: Pick<Favorites, 'setTracks'>
   refresh: () => void
   isExiting: () => boolean
   command: (c: Command, fromDownload?: boolean) => Promise<string>
@@ -157,13 +160,16 @@ export function connectApplication({
       (s.lists.find((l) => l.id === 'liked')?.ids ?? [])
         .map((id) => lib.data[id])
         .filter((t) => t?.source === source),
-    async accept(songs, play, index = 0) {
+    async accept(songs, destination) {
+      if (isExiting()) throw Error('changed')
       putSongs(songs)
       const ids = songs.map((t) => t.id)
-      if (!play) {
-        await command({ type: 'like', ids, value: true })
+      if (destination.kind === 'favorites') {
+        // 插入位置仅来自本次确认的主进程快照，不能由普通收藏命令或渲染端提供。
+        await favorites.setTracks(ids, true, destination.placement)
         return
       }
+      const { index } = destination
       const before = s.session
       await command({ type: 'play', ids, index })
       if (

@@ -20,6 +20,8 @@ const base = realpathSync(tmpdir()),
   root = mkdtempSync(join(base, 'lm-favorites-')),
   profile = join(root, 'profile')
 const listen = process.argv.includes('--listen')
+const orderOnly = process.argv.includes('--order')
+const desktop = process.env.LIGHTMUSIC_UI_DESKTOP
 const menus = process.argv.includes('--menus')
 const bulk = menus || process.argv.includes('--bulk')
 const baseline = process.argv.includes('--baseline')
@@ -30,7 +32,7 @@ const appRoot = baseline
 const env = {
   ...process.env,
   LIGHTMUSIC_PROFILE: profile,
-  LIGHTMUSIC_TEST_WINDOWS: listen ? 'visible' : 'hidden'
+  LIGHTMUSIC_TEST_WINDOWS: listen || desktop ? 'visible' : 'hidden'
 }
 delete env.ELECTRON_RUN_AS_NODE
 mkdirSync(profile)
@@ -74,6 +76,12 @@ const groups = [
   { id: 'local', kind: 'local', title: '本地音乐', ids: ['a', 'b'] },
   { id: 'liked', kind: 'collection', title: '我的收藏', ids: ['v', 'a', 'b'] }
 ]
+if (orderOnly) {
+  data.c = track('c', '雨后')
+  data.d = track('d', '夜色')
+  groups[0].ids = ['a', 'c', 'd']
+  groups[1].ids = ['a', 'v']
+}
 if (menus) {
   groups.push({ id: 'check', kind: 'local', title: '菜单校验', ids: ['a', 'b'] })
   data.v2 = { ...track('v2', '星海'), video: true }
@@ -136,6 +144,7 @@ const launch = async () => {
       appRoot,
       '--mute-audio',
       '--disable-audio-output',
+      ...(desktop === 'wayland' || desktop === 'x11' ? ['--ozone-platform=' + desktop] : []),
       ...(listen ? ['--force-renderer-accessibility'] : []),
       ...process.argv.filter((x) => x.startsWith('--force-device-scale-factor='))
     ],
@@ -301,7 +310,9 @@ try {
   let search = w.getByPlaceholder('搜索全部收藏')
   let song = w.locator('[data-track="落日列车"]')
   await song.waitFor()
-  if (menus) {
+  if (orderOnly) {
+    await checkBatchOrder()
+  } else if (menus) {
     const win = await app.browserWindow(w)
     const rootMenu = w.locator('.popup-menu:not(.child-menu)')
     async function inspect() {
@@ -1107,6 +1118,10 @@ try {
 
     await send({ type: 'like', ids: ['a'], value: true })
     await waitIds(['a', 'v'])
+    await checkBatchOrder()
+  }
+
+  async function checkBatchOrder() {
     await page('本地音乐')
     const localRows = w.locator('.local-music .item[data-row]')
     await localRows.nth(2).waitFor()

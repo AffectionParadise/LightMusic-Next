@@ -6,11 +6,14 @@ import { tmpdir } from 'node:os'
 import { resolve, join, dirname, basename } from 'node:path'
 const root = realpathSync(tmpdir()),
   profile = mkdtempSync(join(root, 'lm-account-check-'))
-const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: 'hidden' }
+const desktop = process.env.LIGHTMUSIC_UI_DESKTOP
+const env = { ...process.env, LIGHTMUSIC_PROFILE: profile, LIGHTMUSIC_TEST_WINDOWS: desktop ? 'visible' : 'hidden' }
 delete env.ELECTRON_RUN_AS_NODE
 let app
 try {
-  app = await electron.launch({ env, args: [resolve('.'), '--mute-audio'] })
+  const args = [resolve('.'), '--mute-audio']
+  if (desktop === 'wayland' || desktop === 'x11') args.push('--ozone-platform=' + desktop)
+  app = await electron.launch({ env, args })
   const w = await app.firstWindow()
   await w.waitForSelector('main')
   const send = (c) => w.evaluate((c) => window.light.send(c), c)
@@ -461,6 +464,8 @@ try {
   await w.getByRole('button', { name: 'Settings', exact: true }).first().click()
   await w.locator('.pref-side nav button[data-page="sources"]').click()
   await list.locator('[data-account="KG"]').getByRole('button', { name: 'Sign out', exact: true }).click()
+  await prompt.getByText(/removes this source’s saved sign-in/).waitFor()
+  await prompt.getByRole('button', { name: 'Sign out', exact: true }).click()
   await panel.waitFor({ state: 'detached' })
   await nav('KG').waitFor({ state: 'detached' })
   await list.locator('[data-account="KG"]').getByRole('button', { name: 'Sign in', exact: true }).waitFor()
@@ -499,6 +504,8 @@ try {
             matched: 2,
             missing: 1,
             uploads: ['A'],
+            remainingPull: globalThis.fullBatch ? 7 : 0,
+            remainingPush: 3,
             samples: globalThis.fullBatch
               ? Array.from({ length: 30 }, (_, i) => '曲目-' + (i + 1))
               : ['D', 'E']
@@ -634,6 +641,8 @@ try {
   await use('预览收藏同步')
   assert.deepEqual(await panel.locator('.sync-overview dd').allTextContents(), ['2', '2', '1', '1'])
   assert.equal(await panel.locator('.sync-options article').count(), 2)
+  assert.deepEqual(await panel.locator('.sync-options article').first().locator('li').allTextContents(), ['D', 'E'])
+  await panel.getByText(/实际排序由平台决定/).waitFor()
   await use('导入本地收藏 · 2')
   await prompt.getByRole('button', { name: '导入本地收藏 · 2' }).click()
   await panel.getByText('已确认同步 2').waitFor()
@@ -684,6 +693,8 @@ try {
   await use('展开其余 27 首')
   await batch.getByText('曲目-30', { exact: true }).waitFor()
   assert.equal(await batch.locator('li').count(), 30)
+  assert.deepEqual(await batch.locator('li').allTextContents(), Array.from({ length: 30 }, (_, i) => '曲目-' + (i + 1)))
+  await batch.getByText('本批以外还有 7 首').waitFor()
   await use('收起曲目')
   await batch.getByText('曲目-30', { exact: true }).waitFor({ state: 'detached' })
   await use('导入本地收藏 · 30')

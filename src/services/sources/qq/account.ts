@@ -1,4 +1,5 @@
 import { accountCard, cardText } from '../../integrations/accountCards'
+import { qqSongId } from '../../../shared/comments'
 import {
   accountAvatar,
   cardImage,
@@ -24,10 +25,25 @@ import { songFields } from '../../catalogue/songFields'
 import { profiles, completeCards, playlistCard, homeFeed, recommendations } from './homeFeed'
 import { dislikes } from './accountFilters'
 
+// 目录 201 同时用于展示和同步。部分页在 songInfo 下给出曲目，旧行使用 songmid。
+function libraryTrack(row: ReturnType<typeof obj>) {
+  const track = obj(row.track ?? row.song ?? row)
+  return obj(track.songInfo ?? track)
+}
+
+function favoriteMid(track: ReturnType<typeof obj>) {
+  const mid = track.mid ?? track.songmid
+  if (
+    typeof mid !== 'string' || !qqSongId.test(mid) || /^\d+$/.test(mid) ||
+    (track.songmid != null && track.songmid !== mid)
+  ) throw Error('changed')
+  return mid
+}
+
 function tracks(list: unknown, total?: unknown, offset = 0): FeedResult {
   if (!Array.isArray(list)) throw Error('invalid')
   const items = rowsOf(list).flatMap((row) =>
-    songFields(qqSong(obj(row.track ?? row.song ?? row)), row).map((song) => ({ song }))
+    songFields(qqSong(libraryTrack(row)), row).map((song) => ({ song }))
   )
   return {
     items,
@@ -90,8 +106,8 @@ async function readLikes(client: AccountClient, user: Self) {
       throw Error('unavailable')
     expected = total
     for (const row of rows) {
-      const mid = obj(row.track ?? row.song ?? row).mid
-      if (typeof mid !== 'string' || !/^\w[\w-]{0,63}$/.test(mid) || found.has(mid)) throw Error('changed')
+      const mid = favoriteMid(libraryTrack(row))
+      if (found.has(mid)) throw Error('changed')
       found.add(mid)
     }
   } while (found.size < expected)
@@ -204,8 +220,9 @@ export const account: ProviderAccount = {
     if (!Array.isArray(data.tracks)) throw Error('invalid')
     const found = new Map(
       rowsOf(data.tracks)
-        .filter((t) => qqNumber(t.id))
-        .map((t) => [t.mid, t])
+        .map(libraryTrack)
+        .filter((t) => qqNumber(t.id ?? t.songid))
+        .map((t) => [favoriteMid(t), t])
     )
     return ids.flatMap((id) => (found.has(id) ? qqSong(found.get(id)!) : []))
   },

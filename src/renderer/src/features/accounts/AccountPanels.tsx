@@ -168,6 +168,24 @@ export function SyncPanel({
       </div>
       <div className="sync-explanation">
         <strong>{cn('仅新增，不删除', 'Additions only. No deletions.')}</strong>
+        {!!plan.pull && (
+          <p>{cn(
+            '按云端列表顺序导入，续批接在已导入的歌曲之后。已有收藏的相对位置保持不变。',
+            'Import in cloud order. Later batches follow earlier ones without reordering existing favorites.'
+          )}</p>
+        )}
+        {!!plan.missing && (
+          <p>{cn(
+            '暂缺详情的歌曲会先跳过。其余歌曲导入后，可重新预览补齐。',
+            'Unavailable songs are skipped. Preview again after importing the rest to retry them.'
+          )}</p>
+        )}
+        {!!plan.push && (!!plan.remainingPush || plan.push > 1) && (
+          <p>{cn(
+            '云端从列表末尾逐首添加，方便新收藏置顶后保持列表顺序。实际排序由平台决定。',
+            'Songs are added from the end so newest-first services keep your list order. The service controls the final order.'
+          )}</p>
+        )}
         <p>
           {cn(
             '预览有效期两分钟。只比较同源歌曲，不包含本地文件、MV、节目或其他歌单。',

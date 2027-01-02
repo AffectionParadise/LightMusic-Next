@@ -8,11 +8,14 @@ import { publicRecording, favoriteVideoKey, type AccountFeedState, type AccountF
 import { continueQueue, queueRows, type QueueWriter } from './accountQueue'
 import { accountSong } from './accountRows'
 import { accountTargets } from './accountTargets'
+import type { FavoritePlacement } from '../library/favorites'
+
+export type AccountDestination = { kind: 'play'; index: number } | { kind: 'favorites'; placement: FavoritePlacement }
 
 export type AccountTrackOptions = Pick<AccountFeedOptions, 'describe'> & {
   dispatch?: (songs: Local[], action: PersonalAction) => Promise<string>
   register?: (songs: Local[]) => void
-  accept: (songs: Local[], play: boolean, index?: number) => Promise<void | QueueWriter>
+  accept: (songs: Local[], destination: AccountDestination) => Promise<void | QueueWriter>
 }
 
 type TrackAction = Extract<AccountRequest, { op: 'play' | 'tracks' | 'link' }>
@@ -82,7 +85,7 @@ export async function accountTrackAction(
   const playable = items.filter(row => allowed(row.song))
   const selected = playable.indexOf(items[index])
   if (selected < 0) throw Error('unavailable')
-  const write = await options.accept(playable.map(row => row.song), true, selected)
+  const write = await options.accept(playable.map(row => row.song), { kind: 'play', index: selected })
   validate()
   // 即使整页受限也保留原分页和签名，仅合格条目进入队列写入器。
   if (write && q.keys) entry.queue = continueQueue(items, more => {

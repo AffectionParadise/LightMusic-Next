@@ -57,6 +57,17 @@ audit() {
   tail -n 32 "$log"
   echo "::endgroup::"
 }
+if [[ "${GITHUB_REF_NAME:-}" == "test/player-ui-cloud-favorites-f85be982-0102" ]]; then
+  # 独立验证分支只运行模拟账号和临时曲库，不调用需要人工登录的联网测试。
+  audit favorite-order node_modules/vitest/vitest.mjs run --config vitest.config.ts --maxWorkers=2 \
+    tests/unit/account- tests/unit/source-accounts.test.ts tests/unit/favorites.test.ts \
+    tests/unit/kugou-account.test.ts tests/unit/bilibili-account tests/unit/qishui-account.test.ts \
+    tests/unit/website-accounts.test.ts tests/unit/upgraded-accounts.test.ts tests/unit/community-accounts.test.ts \
+    tests/unit/ximalaya-account.test.ts tests/unit/source-session-restart.test.ts
+  audit favorites tests/e2e/favorites.mjs --order
+  audit cloud-likes tests/e2e/source-accounts.mjs
+  exit "$failed"
+fi
 audit reflow tests/e2e/viewport-layout.mjs --interrupt
 audit textareas tests/e2e/textarea-motion.mjs
 audit windows tests/e2e/window-controls.mjs

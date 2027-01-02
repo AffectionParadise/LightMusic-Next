@@ -269,6 +269,7 @@ function connect() {
   })
   ipc = connectApplication({
     lib,
+    favorites,
     refresh,
     isExiting,
     command,

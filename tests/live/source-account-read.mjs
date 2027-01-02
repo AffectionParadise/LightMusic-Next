@@ -10,6 +10,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 const [source, flag, ...extra] = process.argv.slice(2)
 const controls = ['NC', 'QQ'].includes(source) && flag !== '--cancel' && extra.length === 1 && extra[0] === '--controls'
+const order = ['NC', 'QQ'].includes(source) && flag !== '--cancel' && extra.length === 1 && extra[0] === '--order'
 const listsOnly = extra.length === 1 && extra[0] === '--lists' && flag !== '--cancel'
 const coverage = listsOnly || (extra.length === 1 && extra[0] === '--coverage' && flag !== '--cancel')
 // 仅查字段是否存在，禁止打印名称、ID、图片句柄或响应体。
@@ -40,12 +41,12 @@ function reportFields(feed, page, items) {
 if (!source) {
   console.log(
     'Use NC, QQ, KG, QS, BI, XM, ' + officialAccountSources.join(', ') +
-    ' with --login. NC uses website sign-in. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts, --lists to check playlists only or --controls for NC and QQ keyboard checks.'
+    ' with --login. NC uses website sign-in. QR providers also support --cancel. Use QQ or XM --website for official website sign-in. Add --coverage for field counts, --lists to check playlists only, --order for read-only NC and QQ favorites or --controls for keyboard checks.'
   )
   process.exit(0)
 }
 assert.ok(
-  (!extra.length || coverage || controls) && (source === 'NC' || officialAccountSources.includes(source)
+  (!extra.length || coverage || controls || order) && (source === 'NC' || officialAccountSources.includes(source)
     ? flag === '--login'
     : (['QQ', 'XM'].includes(source) && flag === '--website') ||
       (['QQ', 'KG', 'QS', 'BI', 'XM'].includes(source) && ['--login', '--cancel'].includes(flag)))
@@ -68,6 +69,7 @@ try {
   let view = find(await account({ op: 'status' }))
   assert.equal(view?.phase, 'guest')
   const act = async (q) => {
+    if (order) assert.ok(['status', 'disconnect', 'preview'].includes(q.op) || (q.op === 'feed' && q.feed === 'likes'))
     const r = await account(q.op === 'status' ? q : { source, revision: view.revision, ...q })
     view = find(r)
     return r
@@ -176,7 +178,29 @@ try {
       await w.reload()
       await checkAccountControls(w, source)
     }
-    for (const feed of controls ? [] : view.feeds) {
+    if (order) {
+      // 空白资料下只读喜欢列表与预览。行键每次都会变化，只在内存中核对会话标识和预览标题。
+      assert.ok(view.sync && view.feeds.includes('likes'))
+      const first = await act({ op: 'feed', feed: 'likes', page: 1 })
+      const second = first.page?.more ? await act({ op: 'feed', feed: 'likes', page: 2 }) : undefined
+      const again = await act({ op: 'feed', feed: 'likes', page: 1 })
+      const plan = await act({ op: 'preview' })
+      console.log('reads', ...[first, second, again, plan].map(r => r ? r.error ?? 'ok' : 'end'))
+      assert.ok(first.page && (!second || second.page) && again.page)
+      const rows = first.page.items
+      const all = rows.concat(second?.page.items ?? [])
+      const stable = rows.length === again.page.items.length &&
+        rows.every((row, i) => row.identity && row.identity === again.page.items[i].identity)
+      const distinct = all.every(row => row.identity) && new Set(all.map(row => row.identity)).size === all.length
+      const preview = plan.preview
+      const matches = !!preview && !preview.push && !preview.matched && preview.pull === rows.length &&
+        preview.samples.length === rows.length && rows.every((row, i) => row.title === preview.samples[i].slice(0, 240))
+      console.log('order', source, 'first', rows.length, 'second', second?.page.items.length ?? 0,
+        'stable', stable, 'distinct', distinct, 'preview', matches, 'missing', preview?.missing,
+        'uniqueTitles', new Set(rows.map(row => row.title)).size)
+      if (!stable || !distinct || !matches || (second && !second.page.items.length)) process.exitCode = 1
+    }
+    for (const feed of controls || order ? [] : view.feeds) {
       if (limited || view.phase !== 'active') break
       if (listsOnly && !['playlists', 'recommended', 'collection', 'home', 'collectedPlaylists', 'audioCollections'].includes(feed)) continue
       const page = await read(feed)
@@ -189,7 +213,7 @@ try {
       }
       await w.waitForTimeout(700)
     }
-    if (!controls && !coverage && !limited && view.sync && view.phase === 'active') {
+    if (!controls && !order && !coverage && !limited && view.sync && view.phase === 'active') {
       const r = await act({ op: 'preview' })
       console.log('preview', r.error || 'ok')
       if (!r.preview || r.error) process.exitCode = 1

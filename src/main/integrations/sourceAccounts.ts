@@ -170,6 +170,8 @@ export class SourceAccounts {
       entry.window.dispose()
       entry.items.clear()
       entry.preview = undefined
+      entry.deferred = undefined
+      entry.importGroup = undefined
       if (reason === 'expired' && saved) this.options.vault?.forget(source)
     }
   }
@@ -382,7 +384,7 @@ export class SourceAccounts {
       return await accountLikes(request, {
         api, client, user, entry, validate, progress,
         localTracks: () => this.options.local(source),
-        accept: songs => this.options.accept(songs, false)
+        accept: (songs, placement) => this.options.accept(songs, { kind: 'favorites', placement })
       })
     } catch (error) {
       validate()
