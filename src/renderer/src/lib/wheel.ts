@@ -37,6 +37,30 @@ export function wheelPixels(e: WheelEvent, size: number) {
   return e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size : 1)
 }
 
+// 按钮代转的滚轮没有浏览器的增量累积。保留尚未跨过设备像素或吸附行的距离，
+// 换向、手势结束、外部定位和触底后都从实际位置重新开始。
+export function forwardedWheel(el: HTMLElement) {
+  let last = 0
+  let stamp = 0
+  let previous = 0
+  let pending = 0
+  return (delta: number) => {
+    if (!Number.isFinite(delta) || !delta) return
+    const now = performance.now()
+    const top = el.scrollTop
+    if (top !== last || delta * previous < 0 || now - stamp > 160) pending = 0
+    stamp = now
+    previous = delta
+    const target = top + pending + delta
+    el.scrollTo({ top: target, behavior: 'instant' })
+    last = el.scrollTop
+    const rest = target - last
+    // 分数缩放下实际末端可略大于取整的高度差。向上离开末端时只检查上界，反向亦然。
+    const within = delta < 0 ? target > 0 : target < el.scrollHeight - el.clientHeight
+    pending = within && (Math.abs(rest) < 1 || rest * delta > 0) ? rest : 0
+  }
+}
+
 // 主界面按设置平滑滚动。内嵌页和独立窗口沿用原生步长，也要阻止数字框的隐式增减。
 export function useScrollMotion(host: Window, step?: number, reduced?: boolean) {
   useEffect(() => {

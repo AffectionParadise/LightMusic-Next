@@ -226,6 +226,10 @@
     scroll-margin-bottom: 0;
   }
   .settings .pref-side nav[data-return-space] + .list-return {
+    /* 分类图标下方是独立停靠位，退场时仍由同一列接收滚轮。 */
+    width: var(--return-size);
+    height: var(--return-size);
+    pointer-events: auto;
     top: calc(anchor(bottom) + 10px);
     bottom: auto;
   }

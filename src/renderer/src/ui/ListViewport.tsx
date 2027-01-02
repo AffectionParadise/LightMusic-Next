@@ -1,6 +1,6 @@
 import { createElement, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes, type Ref } from 'react'
 import { advanceScroll } from '../../../core/componentMotion'
-import { canScrollVertically, verticalWheel, wheelPixels } from '../lib/wheel'
+import { canScrollVertically, forwardedWheel, verticalWheel, wheelPixels } from '../lib/wheel'
 import { Btn } from './Btn'
 import { createIcon } from './createIcon'
 import backToTop from '../../../../resources/icon/action/backToTop.svg?inline'
@@ -32,6 +32,7 @@ export function ListViewport<T extends Tag = 'div'>({
   const shown = useRef(false)
   const anchor = useRef<HTMLDivElement>(null)
   const jump = useRef<() => void>(undefined)
+  const refresh = useRef<() => void>(undefined)
   const [visible, show] = useState(false)
   useImperativeHandle(ref, () => viewport.current!, [as])
 
@@ -116,10 +117,10 @@ export function ListViewport<T extends Tag = 'div'>({
         return
       }
       const entries = targets.map(el => ({
-        el, last: el.scrollTop, initial: { position: el.scrollTop, destination: 0, velocity: 0 }
+        el, last: el.scrollTop, state: { position: el.scrollTop, destination: 0, velocity: 0 }
       }))
       list.setAttribute('data-returning', '')
-      const start = performance.now()
+      let stamp = performance.now()
       const run = new AbortController()
       animation = run
       const stop = () => run.abort()
@@ -127,14 +128,24 @@ export function ListViewport<T extends Tag = 'div'>({
       for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown', 'blur'])
         window.addEventListener(event, stop, { signal, capture: event !== 'blur', passive: true })
       function tick(now: number) {
-        // 即使没有滚轮事件，也须响应新路由、虚拟跳转或滚动条拖动。
-        if (!list.clientHeight || entries.some(({ el, last }) => Math.abs(el.scrollTop - last) > 1))
-          return stop()
-        const dt = Math.max(0, now - start) / 1000
+        if (!list.clientHeight) return stop()
+        for (const item of entries) {
+          const { el, last } = item
+          const top = el.scrollTop
+          if (Math.abs(top - last) <= 1) continue
+          // 删除行或扩大窗口会把滚动位置压到新的末端。沿新位置继续，不能在撤销后跳回旧轨迹。
+          // 其他位置变化来自滚动条、路由或虚拟定位，交还滚动权。
+          if (top >= last || Math.abs(el.scrollHeight - el.clientHeight - top) > 1) return stop()
+          item.state.position = top
+          item.state.velocity = 0
+        }
+        const dt = Math.max(0, now - stamp) / 1000
+        stamp = now
         const instant = reduced()
         for (const item of entries) {
-          const y = instant ? 0 : advanceScroll(item.initial, dt, item.initial.position).position
-          item.el.scrollTop = y < 1 ? 0 : y
+          item.state = advanceScroll(item.state, dt, item.state.position)
+          const y = item.state.position
+          item.el.scrollTop = instant || y < 1 ? 0 : y
           item.last = item.el.scrollTop
         }
         if (entries.some(item => item.last > 0)) frame = requestAnimationFrame(tick)
@@ -147,12 +158,13 @@ export function ListViewport<T extends Tag = 'div'>({
       })
     }
     // 浮动按钮位于滚动元素外，将其上的滚轮输入转给当前列表，保留触控板高精度增量。
+    const scroll = forwardedWheel(list)
     function wheel(event: WheelEvent) {
       if (!verticalWheel(event)) return
       // 按钮与列表是兄弟节点，边界也要沿用列表本身的滚动方向。
       if (list.hasAttribute('data-list-nested') && !canScrollVertically(list, event.deltaY)) return
       event.preventDefault()
-      list.scrollTop += wheelPixels(event, list.clientHeight)
+      scroll(wheelPixels(event, list.clientHeight))
     }
     // 筛选和分页可能只替换虚拟占位而不改变视口尺寸。只观察其边界，不监听内部行。
     const resize = new ResizeObserver(measure)
@@ -183,10 +195,12 @@ export function ListViewport<T extends Tag = 'div'>({
     list.addEventListener('scroll', update, { passive: true })
     host.addEventListener('wheel', wheel, { passive: false })
     window.addEventListener('resize', measure)
+    refresh.current = measure
     measure()
     return () => {
       animation?.abort()
       jump.current = undefined
+      refresh.current = undefined
       children.disconnect()
       resize.disconnect()
       page?.removeEventListener('scroll', measure)
@@ -195,7 +209,12 @@ export function ListViewport<T extends Tag = 'div'>({
       host.removeEventListener('wheel', wheel)
       window.removeEventListener('resize', measure)
     }
-  }, [as, enabled, returnDock, contentHeight])
+  }, [as, enabled, returnDock])
+
+  // 虚拟行增删需要同步更新占位，但不能拆掉正在执行的回顶和滚轮监听。
+  useLayoutEffect(() => {
+    if (contentHeight !== undefined) refresh.current?.()
+  }, [contentHeight])
 
   return (
     <>

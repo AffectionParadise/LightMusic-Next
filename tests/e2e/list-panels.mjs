@@ -5,7 +5,7 @@ import { mkdtempDisposableSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
-import { listChecks } from '../helpers/list-return.mjs'
+import { checkReturnWheel, listChecks } from '../helpers/list-return.mjs'
 import { checkHistoryActions } from '../helpers/search-history.mjs'
 import { guideWave } from '../helpers/guide-wave.mjs'
 
@@ -130,6 +130,9 @@ try {
     assert.ok(await parameters.evaluate(el => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop <= 1))
     assert.equal(await inspector.locator('.back-to-top').count(), 0)
     assert.equal(await toolbarReturn.getAttribute('aria-label'), '回到参数顶部')
+    await toolbarReturn.focus()
+    await checkReturnWheel(w, parameters, toolbarReturn, '歌词参数', true)
+    assert.ok(await parameters.evaluate(el => document.activeElement === el), '工具栏回顶键禁用后保留参数焦点')
     await toolbarReturn.hover()
     await toolbarReturn.focus()
     await w.locator('.fx-return:focus').waitFor()

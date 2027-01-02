@@ -1,6 +1,7 @@
 import { BusyIcon } from '../../ui/BusyIcon'
 import { handwritingModes } from '../../../../shared/foliaPresentation'
 import { useMotion, usePaneMotion } from '../../lib/useMotion'
+import { verticalWheel, wheelPixels } from '../../lib/wheel'
 import { watchFrameRegions } from './frameHintRegions'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Info, RotateCcw, Save, Check } from 'lucide-react'
@@ -97,6 +98,20 @@ export function EffectStudio(props: Props) {
   const [picker, pick] = useState<{ id: string; value: string; title: string; swatches?: string[] }>()
   const chosenColor = useRef<string | undefined>(undefined)
   const channel = useRef<MessagePort | null>(null)
+  const returnButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const button = returnButton.current
+    const frame = parameters.current
+    if (!button || !frame || !readyPort || closing || error) return
+    // 工具栏在参数文档外。即使已滚至顶部、按钮禁用，反向滚动仍交给当前面板。
+    const wheel = (event: WheelEvent) => {
+      if (channel.current !== readyPort || !verticalWheel(event)) return
+      event.preventDefault()
+      readyPort.postMessage({ parameterWheel: wheelPixels(event, frame.clientHeight) })
+    }
+    button.addEventListener('wheel', wheel, { passive: false })
+    return () => button.removeEventListener('wheel', wheel)
+  }, [readyPort, closing, error])
   const appearance = useMemo(() => ({
     corners: p.corners,
     cardMaterial: p.cardMaterial,
@@ -243,7 +258,11 @@ export function EffectStudio(props: Props) {
         setKeywords(data.keywords)
       if (data?.ready) setReadyPort(port1)
       if (data?.focusFinder) finder()?.select()
-      if (typeof data?.canReturn === 'boolean') allowReturn(data.canReturn)
+      if (typeof data?.canReturn === 'boolean') {
+        if (!data.canReturn && document.activeElement === returnButton.current && !frame.closest('[inert]'))
+          port1.postMessage({ focusParameters: true })
+        allowReturn(data.canReturn)
+      }
       if (data?.searchId === searchId.current && Number.isSafeInteger(data.matchIndex) && Number.isSafeInteger(data.matchCount))
         locate({ index: data.matchIndex, count: data.matchCount })
       if (data?.failed) fail(true)
@@ -425,7 +444,7 @@ export function EffectStudio(props: Props) {
                 {query.trim() ? hit.index + ' / ' + hit.count : s.windowing?.platform === 'darwin' ? '⌘ F' : 'Ctrl F'}
               </button>
             </SongTiming>
-            <button type="button" className="fx-return" disabled={!canReturn || !ready || error}
+            <button ref={returnButton} type="button" className="fx-return" disabled={!canReturn || !ready || error}
               aria-label={cn('回到参数顶部', 'Back to top of controls')}
               data-tip={cn('回到参数顶部', 'Back to top of controls')}
               onClick={event => channel.current?.postMessage({ returnToTop: true, pointer: event.detail > 0 })}>

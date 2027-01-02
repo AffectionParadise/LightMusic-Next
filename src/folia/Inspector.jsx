@@ -16,6 +16,7 @@ import { holdDisclosurePosition, Reveal, useDisclosureViewport } from '../render
 import { FieldClear } from '../renderer/src/ui/FieldClear'
 import { EditorFocus } from '../renderer/src/ui/ExactValue'
 import { useInputModality } from '../renderer/src/lib/Interactions'
+import { forwardedWheel } from '../renderer/src/lib/wheel'
 import { ColorChannel } from './InspectorControls'
 import { ParameterGroup } from './InspectorGroups'
 import { BeatControls } from './BeatControls'
@@ -147,18 +148,25 @@ function Controls({ mode, profile, port, appearance, section, store, language, k
       })
     })
     const search = parameterSearch(viewport.current, mode, port, revealConsole, reduce || stillOverlays)
+    const scroll = forwardedWheel(viewport.current)
     const reset = async ({ data, ports }) => {
       if (data?.appearance) {
         setAppearance(data.appearance)
         return
       }
-      if (data?.returnToTop) {
+      if (Number.isFinite(data?.parameterWheel)) {
         search.stop()
+        scroll(data.parameterWheel)
+        return
+      }
+      if (data?.returnToTop || data?.focusParameters) {
+        if (data.returnToTop) search.stop()
         // 回到顶部后工具栏按钮会禁用，先把焦点交回参数列表，保留外层的滚动位置。
         viewport.current.focus({ preventScroll: true, focusVisible: !data.pointer })
         // 跨文档聚焦在部分 Chromium 版本会继承上次按键状态。与主窗口共用指针焦点样式。
         viewport.current.toggleAttribute('data-pointer-focus', !!data.pointer)
-        viewport.current.scrollTo({ top: 0, behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
+        if (data.returnToTop)
+          viewport.current.scrollTo({ top: 0, behavior: reduce || stillOverlays ? 'instant' : 'smooth' })
         return
       }
       if (typeof data?.findParameter === 'string') {

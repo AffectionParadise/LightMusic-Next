@@ -1,11 +1,47 @@
 // 用 Chromium 真实命中测试覆盖离线曲库、队列、历史、下载和查询样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { checkRecentSearches, checkReturnGeometry } from '../helpers/list-return.mjs'
+import { checkRecentSearches, checkReturnGeometry, checkReturnWheel } from '../helpers/list-return.mjs'
 import { checkHistoryActions } from '../helpers/search-history.mjs'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+
+// 使用真实队列命令触发浏览器对 scrollTop 的自动截短，再撤销并检查没有回跳。
+async function checkQueueReturnChanges(w, grid) {
+  const back = w.locator('.queue-full .queue-list + .list-return .back-to-top')
+  const keys = await w.evaluate(async () => (await window.light.initial()).queue.map(entry => entry.key))
+  const edit = async (action, rest) => {
+    const result = await w.evaluate(async ({ action, rest }) => {
+      const version = (await window.light.initial()).queueView.version
+      return window.light.send({ type: 'queueEdit', action, keys: rest, version })
+    }, { action, rest })
+    assert.equal(result, '')
+  }
+  const bottom = () => grid.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await bottom()
+  await back.hover()
+  await back.focus()
+  await edit('remove', keys.slice(2))
+  await back.waitFor({ state: 'detached' })
+  assert.ok(await grid.evaluate(el => el === document.activeElement && !el.scrollTop && !el.hasAttribute('data-return-space')))
+  await edit('undo')
+  await w.locator('.queue-full .queue-list[data-return-space]').waitFor()
+  await w.mouse.wheel(0, 260)
+  await back.waitFor()
+  await bottom()
+  await back.click()
+  await edit('remove', keys.slice(22))
+  await w.waitForFunction(() => {
+    const list = document.querySelector('.queue-full .queue-list')
+    return list && list.scrollHeight < 2500 && list.scrollHeight > list.clientHeight
+  })
+  await edit('undo')
+  await w.locator('.queue-full .queue-list[data-returning]').waitFor({ state: 'detached' })
+  await back.waitFor({ state: 'detached' })
+  assert.ok(await grid.evaluate(el => el.scrollTop === 0 && el === document.activeElement))
+  assert.deepEqual(await w.evaluate(async () => (await window.light.initial()).queue.map(entry => entry.key)), keys)
+}
 
 const scale = process.argv.includes('--150') ? 1.5 : process.argv.includes('--125') ? 1.25 : 1
 const profile = mkdtempDisposableSync(join(tmpdir(), 'lm-list-feedback-'))
@@ -206,6 +242,7 @@ try {
       return box.bottom < bar.top && button.contains(document.elementFromPoint(x, y)) &&
         !document.elementsFromPoint(x, box.top + 1).some((el) => el.closest(selector))
     }, selector), selector + ' clear of dock and last row')
+    await checkReturnWheel(w, list, control, selector)
     if (keyboard) {
       await checkReturnOpacity(control)
       const interrupted = await list.evaluate(async (el) => {
@@ -380,6 +417,7 @@ try {
   const queue = '.queue-full .queue-entry'
   await sweep(queue, '.queue-full .queue-list')
   const grid = w.locator('.queue-full .queue-list')
+  await checkQueueReturnChanges(w, grid)
   await grid.press('Home')
   await grid.press('ArrowDown')
   await grid.press('Space')
@@ -529,6 +567,7 @@ try {
   await back.waitFor()
   await checkReturnOpacity(back, mini)
   await checkReturnGeometry(miniList, '.mini-list')
+  await checkReturnWheel(mini, miniList, back, '.mini-list')
   await back.click()
   await back.waitFor({ state: 'detached' })
   assert.equal(await miniList.evaluate((el) => el.scrollTop), 0)

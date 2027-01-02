@@ -39,6 +39,19 @@
   pointer-events: none;
   -webkit-app-region: no-drag;
 }
+/* 独立停靠位在按钮退场后仍接收反向滚轮，浮在行上的按钮隐藏后则让出点击区域。 */
+[data-return-space][data-return-dock] + .list-return {
+  pointer-events: auto;
+}
+[data-return-space][data-return-dock='side'] + .list-return {
+  width: var(--return-size);
+  height: var(--return-size);
+}
+/* 保持进度环和命中中心不动，反向切换只改变透明度。 */
+.list-return > .reveal-overlay {
+  translate: none;
+  transition-property: opacity;
+}
 .list-return .reveal-overlay:not([inert]) .back-to-top {
   pointer-events: auto;
 }

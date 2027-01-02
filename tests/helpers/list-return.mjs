@@ -10,6 +10,45 @@ export async function listWindow(app) {
   return { w, win, errors, ...listChecks(w, win) }
 }
 
+// 只移入一次。回顶键退场后原位置可能在滚动区外，必须还能直接反向滚动。
+export async function checkReturnWheel(page, list, button, name, toolbar = false) {
+  const read = () => list.evaluate(el => el.scrollTop)
+  const start = await read()
+  assert.ok(start > 1, name + ' 滚轮起点')
+  await button.hover()
+  const center = await button.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    return el.contains(document.elementFromPoint(x, y)) && [x, y]
+  })
+  assert.ok(center, name + ' 滚轮命中')
+  // Playwright 发送设备滚轮距离，页面会按缩放倍数换算成 CSS 像素。
+  await page.mouse.wheel(0, -Math.ceil((start + 100) * 3))
+  if (toolbar) await page.locator('.fx-return:disabled').waitFor()
+  else await button.waitFor({ state: 'detached' })
+  assert.ok(await read() <= 1, name + ' 悬停上滚')
+  await page.mouse.wheel(0, 240)
+  const moved = await list.evaluate(async el => {
+    for (let i = 0; i < 40 && el.scrollTop <= 1; i++) await new Promise(done => requestAnimationFrame(done))
+    return el.scrollTop
+  })
+  assert.ok(moved > 1, name + ' 原地反向滚动')
+  // 恢复末行，后续单独检查点击和键盘焦点。
+  await page.mouse.move(1, 1)
+  await list.evaluate(el => { el.scrollTop = el.scrollHeight })
+  if (toolbar) await page.locator('.fx-return:enabled').waitFor()
+  else await button.waitFor()
+  await button.evaluate(async el => {
+    await Promise.allSettled(el.parentElement.getAnimations().map(a => a.finished))
+  })
+  const delta = await button.evaluate((el, [x, y]) => {
+    const box = el.getBoundingClientRect()
+    return Math.max(Math.abs(box.left + box.width / 2 - x), Math.abs(box.top + box.height / 2 - y))
+  }, center)
+  assert.ok(delta <= 1, name + ' 滚轮前后按钮移动了 ' + delta)
+}
+
 // 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
 export function listChecks(w, win, shots) {
   const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
@@ -76,6 +115,7 @@ export function listChecks(w, win, shots) {
       writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))
     }
     assert.ok(metrics.clear && metrics.y > 0, selector + ' ' + JSON.stringify(metrics))
+    await checkReturnWheel(w, list, button, selector)
     if (keyboard) await button.press('Enter')
     else await button.click()
     await button.waitFor({ state: 'detached' })
