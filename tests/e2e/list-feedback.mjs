@@ -199,7 +199,10 @@ try {
   }
   async function checkReturnOpacity(control, page = w) {
     const settled = () => control.evaluate(async (el) => {
+      // 指针命中和计算样式可能跨帧。等本次交互产生的过渡结束，再读取绘制后的透明度。
+      await new Promise(requestAnimationFrame)
       await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+      await new Promise(requestAnimationFrame)
       return Number(getComputedStyle(el).opacity)
     })
     const idle = await settled()
@@ -207,14 +210,24 @@ try {
     await control.hover()
     assert.equal(await settled(), 1)
     const box = await control.boundingBox()
-    await page.mouse.move(4, 4)
-    const middle = await control.evaluate((el) => {
-      const fade = el.getAnimations().find((a) => a.transitionProperty === 'opacity')
-      if (!fade) return null
-      fade.pause()
-      fade.currentTime = fade.effect.getTiming().duration / 2
-      return Number(getComputedStyle(el).opacity)
+    // 从真实移出事件采样，避免跨进程往返时整段退场已经播放完。
+    const sample = await control.evaluateHandle(el => {
+      const result = { opacity: null }
+      el.addEventListener('pointerleave', () => requestAnimationFrame(() => {
+        const fade = el.getAnimations().find(a => a.transitionProperty === 'opacity')
+        if (!fade) return
+        fade.pause()
+        fade.currentTime = fade.effect.getTiming().duration / 2
+        result.opacity = Number(getComputedStyle(el).opacity)
+      }), { once: true })
+      return result
     })
+    await page.mouse.move(4, 4)
+    const middle = await sample.evaluate(async result => {
+      await new Promise(requestAnimationFrame)
+      return result.opacity
+    })
+    await sample.dispose()
     assert.ok(middle > idle && middle < 1, 'opacity has an intermediate frame')
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     assert.equal(await settled(), 1, 'hover reverses the fade')

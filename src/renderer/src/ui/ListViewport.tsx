@@ -20,12 +20,14 @@ type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
   returnDock?: 'side' | 'header'
   /** 虚拟列表在恢复滚动位置前同步更新末行占位。 */
   contentHeight?: number
+  /** 列表和回顶停靠位共用，手动滚动时中断分区定位或跟随播放。 */
+  onManualScroll?: () => void
   onReturn?: () => void
 }
 
 // 保留原滚动节点和子项，以支持虚拟行、吸顶标题、滚动恢复及无障碍网格。按钮作为锚定的同级节点。
 export function ListViewport<T extends Tag = 'div'>({
-  as, en, enabled = true, returnDock, contentHeight, onReturn, ref, style, ...props
+  as, en, enabled = true, returnDock, contentHeight, onManualScroll, onReturn, ref, style, ...props
 }: Props<T>) {
   const anchorName = '--list-' + useId()
   const viewport = useRef<HTMLElementTagNameMap[T]>(null)
@@ -219,10 +221,10 @@ export function ListViewport<T extends Tag = 'div'>({
   return (
     <>
       {createElement(as ?? 'div', {
-        tabIndex: -1, ...props, ref: viewport, style: { ...style, anchorName },
+        tabIndex: -1, onWheelCapture: onManualScroll, ...props, ref: viewport, style: { ...style, anchorName },
         'data-list-viewport': '', 'data-return-dock': returnDock
       })}
-      <div ref={anchor} className="list-return" style={{ positionAnchor: anchorName }}>
+      <div ref={anchor} className="list-return" style={{ positionAnchor: anchorName }} onWheelCapture={onManualScroll}>
         <Reveal mode="overlay">
           {visible && (
             <Btn
@@ -230,6 +232,7 @@ export function ListViewport<T extends Tag = 'div'>({
               cls="back-to-top"
               title={en ? 'Back to top' : '回到顶部'}
               click={() => {
+                onManualScroll?.()
                 onReturn?.()
                 jump.current?.()
               }}

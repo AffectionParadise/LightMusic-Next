@@ -143,6 +143,41 @@ try {
     assert.ok(await parameters.evaluate(el => document.activeElement === el &&
       getComputedStyle(el).outlineStyle !== 'none'), '键盘回顶焦点应回到参数列表并保持可见')
     assert.equal(await outer.evaluate(el => el.scrollTop), start)
+    // 只露出查找栏时，完全不可见的参数帧会暂停发送滚动通知。缩窗后从宿主核对可见范围。
+    const finder = w.locator('.fx-finder input').first()
+    await resize(820, 630, 1.75)
+    await frame()
+    await finder.focus()
+    await resize(820, 630, 2)
+    await frame()
+    const columns = w.locator('.fx-columns')
+    const offset = await columns.evaluate(el => {
+      const frame = el.querySelector('.fx-parameters iframe').getBoundingClientRect()
+      return frame.top < el.getBoundingClientRect().bottom ? el.scrollTop : -1
+    })
+    assert.ok(offset >= 0, '窄窗中有焦点的参数区仍应可见')
+    await toolbarReturn.hover()
+    await w.mouse.wheel(0, 260)
+    await w.locator('.fx-return:enabled').waitFor()
+    await w.mouse.wheel(0, -6000)
+    await w.locator('.fx-return:disabled').waitFor()
+    assert.equal(await parameters.evaluate(el => el.scrollTop), 0)
+    assert.equal(await columns.evaluate(el => el.scrollTop), offset)
+    assert.ok(await finder.evaluate(el => el === document.activeElement), '滚动时保留查找框焦点')
+    // 参数已经露出时，点击不能把按钮移出指针，紧接着的滚轮才能留在同一控件上。
+    await resize(820, 630, 1.5)
+    await frame()
+    await columns.evaluate(el => { el.scrollTop = 0 })
+    await toolbarReturn.hover()
+    await w.mouse.wheel(0, 600)
+    await w.locator('.fx-return:enabled').waitFor()
+    const beforeClick = await toolbarReturn.boundingBox()
+    await toolbarReturn.click()
+    await w.locator('.fx-return:disabled').waitFor()
+    const afterClick = await toolbarReturn.boundingBox()
+    assert.ok(Math.abs(beforeClick.y - afterClick.y) <= 1, '参数回顶后指针仍应命中同一位置')
+    await resize(1024, 692)
+    await frame()
     console.log('PASS parameter toolbar return, keyboard and outer position')
   } else {
     await check('.lm-inspector', { scope: inspector, shot: 'parameters', keyboard: true })
@@ -180,6 +215,37 @@ try {
   await switchTo('appearance')
   assert.equal(await page.evaluate(el => el.scrollTop), 0, 'settings return stored')
   console.log('PASS settings tab restore and clear')
+  // 只用键盘启动分区跳转，让指针始终停在回顶按钮上。首个反向滚轮必须接管剩余动画。
+  await page.evaluate(el => { el.scrollTop = 300 })
+  const settingBack = w.locator('.pref-page + .list-return .back-to-top')
+  await settingBack.hover()
+  await w.locator('.pref-anchors button').last().press('Enter')
+  await frame()
+  const sample = await settingBack.evaluateHandle(el => {
+    const result = { top: 0 }
+    el.addEventListener('wheel', () => {
+      result.top = el.closest('.list-return').previousElementSibling.scrollTop
+    }, { once: true })
+    return result
+  })
+  await w.mouse.wheel(0, -180)
+  await frame()
+  const beforeWheel = await sample.evaluate(value => value.top)
+  await sample.dispose()
+  const afterWheel = await page.evaluate(async el => {
+    const positions = []
+    for (let i = 0; i < 24; i++) {
+      await new Promise(done => requestAnimationFrame(done))
+      positions.push(el.scrollTop)
+    }
+    return positions
+  })
+  assert.ok(afterWheel[0] < beforeWheel && afterWheel.every(y => Math.abs(y - afterWheel[0]) <= 1),
+    '设置分区定位不应抵消反向滚轮 ' + JSON.stringify([beforeWheel, ...afterWheel]))
+  await settingBack.click()
+  await settingBack.waitFor({ state: 'detached' })
+  await w.locator('.pref-page[data-returning]').waitFor({ state: 'detached' })
+  console.log('PASS settings jump interrupted on return button')
   await w.locator('.type-library').getByText('系统字体', { exact: true }).click()
   const inner = w.locator('.type-list')
   await inner.waitFor()

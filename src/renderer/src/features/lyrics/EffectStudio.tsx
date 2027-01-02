@@ -107,6 +107,8 @@ export function EffectStudio(props: Props) {
     const wheel = (event: WheelEvent) => {
       if (channel.current !== readyPort || !verticalWheel(event)) return
       event.preventDefault()
+      // 极矮窗口可能只露出查找栏，完全被裁掉的内嵌页会暂停滚动通知。已有可见内容时保持外层位置。
+      revealParameters(true)
       readyPort.postMessage({ parameterWheel: wheelPixels(event, frame.clientHeight) })
     }
     button.addEventListener('wheel', wheel, { passive: false })
@@ -134,8 +136,13 @@ export function EffectStudio(props: Props) {
     sentAppearance.current = appearance
   }, [ready, appearance])
   const searchId = useRef(0)
-  const revealParameters = () => workspace.current?.querySelector('.fx-parameters')
-    ?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  function revealParameters(onlyIfHidden = false) {
+    const frame = parameters.current
+    const columns = frame?.closest('.fx-columns')
+    if (!frame || !columns) return
+    if (onlyIfHidden && frame.getBoundingClientRect().top < columns.getBoundingClientRect().bottom) return
+    frame.closest('.fx-parameters')?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }
   function search(text: string, step?: number) {
     // 窄窗的预览和参数共用外层滚动区。确认输入或点击完成后再对齐，避免按下时移走按钮。
     if (text.trim()) revealParameters()
@@ -151,7 +158,11 @@ export function EffectStudio(props: Props) {
       previous = size
       // 输入焦点已交给参数控件时，不能因换行或展开而把用户带回上次查找的位置。
       const field = workspace.current?.querySelector<HTMLInputElement>('.fx-finder input')
-      if (!changed || !field?.value.trim() || field !== document.activeElement) return
+      if (!changed || !frame.parentElement?.contains(document.activeElement)) return
+      if (!field?.value.trim() || field !== document.activeElement) {
+        revealParameters(true)
+        return
+      }
       revealParameters()
       channel.current?.postMessage({ alignSearch: searchId.current })
     })
@@ -447,7 +458,10 @@ export function EffectStudio(props: Props) {
             <button ref={returnButton} type="button" className="fx-return" disabled={!canReturn || !ready || error}
               aria-label={cn('回到参数顶部', 'Back to top of controls')}
               data-tip={cn('回到参数顶部', 'Back to top of controls')}
-              onClick={event => channel.current?.postMessage({ returnToTop: true, pointer: event.detail > 0 })}>
+              onClick={event => {
+                revealParameters(true)
+                channel.current?.postMessage({ returnToTop: true, pointer: event.detail > 0 })
+              }}>
               <Icon name="backToTop" size={20} />
             </button>
           </div>

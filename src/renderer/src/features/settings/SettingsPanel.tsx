@@ -394,7 +394,7 @@ export function SettingsPanel({
               </div>
             )}
             <ListViewport
-              en={en} onReturn={interruptJump}
+              en={en} onManualScroll={interruptJump}
               id={pageId}
               className="pref-page"
               data-page={tab}
@@ -402,7 +402,6 @@ export function SettingsPanel({
               ref={page}
               onClickCapture={holdPosition}
               onChangeCapture={holdPosition}
-              onWheelCapture={interruptJump}
               onPointerDownCapture={interruptJump}
               onKeyDownCapture={interruptJump}
               onScroll={(e) => {
