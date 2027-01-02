@@ -1,7 +1,7 @@
 // 用 Chromium 真实命中测试覆盖离线曲库、队列、历史、下载和查询样本。
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { checkReturnGeometry, listChecks } from '../helpers/list-return.mjs'
+import { checkRecentSearches, checkReturnGeometry } from '../helpers/list-return.mjs'
 import { mkdtempDisposableSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -431,7 +431,7 @@ try {
   const recent = w.locator('.lookup-history')
   await recent.press('ArrowDown')
   await w.locator('.lookup-recent .lookup-keyword:focus').waitFor()
-  await listChecks(w, win).check('.lookup-recent .history-chips', { size: 40, keyboard: true })
+  await checkRecentSearches(w, win)
   await w.keyboard.press('Escape')
   await w.locator('.lookup-history:focus').waitFor()
   await w.getByRole('button', { name: '设置', exact: true }).first().click()

@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listInsets, returnOverlap, returnPlacement } from '../../src/renderer/src/ui/listInsets'
 
 // 模拟左右各一像素的边框。分数位置、命中和焦点另外通过 Electron 验证。
-function viewport(width: number, height: number, side?: string) {
+function viewport(width: number, height: number, returnDock?: 'side' | 'header') {
   return {
-    dataset: { returnSide: side },
+    dataset: { returnDock },
     style: { overflowY: 'auto', scrollPaddingTop: '0px', scrollPaddingBottom: '0px' },
     clientWidth: width, clientHeight: height, clientLeft: 1, clientTop: 1,
     offsetWidth: width + 9, offsetHeight: height + 2, scrollTop: 0,
@@ -21,7 +21,7 @@ it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界�
   const el = viewport(300, 240)
   el.style.scrollPaddingTop = el.style.scrollPaddingBottom = '6px'
   el.style.paddingInlineEnd = '21px'
-  expect(place(el)).toMatchObject({ inset: 16, clearance: 9, inline: 31 })
+  expect(place(el)).toMatchObject({ inset: 16, clearance: 9, width: 52, inline: 31 })
   Object.assign(el, { clientWidth: 307, clientHeight: 233 })
   expect(place(el)).toMatchObject({ inset: 9, clearance: 16, inline: 31 })
   el.style.scrollPaddingBottom = '120px'
@@ -31,7 +31,7 @@ it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界�
 
 it('父级仅允许滚动或停靠区不相交时无需错开，真正相交时不随滚动回跳', () => {
   const parent = viewport(300, 320)
-  const el = viewport(296, 124, 'inside')
+  const el = viewport(296, 124)
   let bottom = 360
   Object.assign(el, { getBoundingClientRect: () => ({ left: 0, bottom: bottom - parent.scrollTop }) })
   expect(place(el, parent)).toMatchObject({ inset: 16, limit: 320 })
@@ -45,14 +45,19 @@ it('父级仅允许滚动或停靠区不相交时无需错开，真正相交时�
   expect(place(el, parent).limit).toBeNull()
 })
 
-it('换行标签内置留位不重复扣减，外置停靠和极矮视口仍有独立空间', () => {
-  const chips = viewport(260, 80, 'inside')
-  const { inline } = place(chips)
-  chips.style.paddingInlineEnd = inline + 'px'
-  expect(inline).toBe(52)
-  expect(place(chips).inline).toBe(inline)
-  expect(listInsets(chips).size).toBe(40)
-  expect(place(viewport(260, 80, 'true'))).toMatchObject({ inset: -48, reserve: 56 })
+it('标题中的回顶不挤压单列菜单或换行标签，矮窗口也不重复预留行尾', () => {
+  const parent = viewport(240, 180)
+  Object.assign(parent, { matches: () => true })
+  for (const height of [38, 80, 124, 290]) {
+    const chips = viewport(224, height, 'header')
+    chips.style.paddingInlineEnd = '4px'
+    expect(listInsets(chips)).toMatchObject({ size: 40, short: false, space: 0 })
+    expect(place(chips, parent)).toMatchObject({ width: 0, inline: 0, reserve: 0, clearance: 0, limit: 180 })
+  }
+})
+
+it('外置停靠和极矮视口仍有独立空间', () => {
+  expect(place(viewport(260, 80, 'side'))).toMatchObject({ inset: -48, reserve: 56 })
   const short = viewport(260, 56)
   expect(listInsets(short)).toMatchObject({ size: 40, short: true, space: 0 })
   expect(place(short).clearance).toBe(9)

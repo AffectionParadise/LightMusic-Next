@@ -7,7 +7,12 @@ export async function listWindow(app) {
   const win = await app.browserWindow(w)
   const errors = []
   w.on('pageerror', e => errors.push(e.name))
-  const { check, frame } = listChecks(w, win)
+  return { w, win, errors, ...listChecks(w, win) }
+}
+
+// 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
+export function listChecks(w, win, shots) {
+  const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   const resize = async (width, height, zoom = 1) => {
     await win.evaluate((b, [width, height, zoom]) => {
       b.setContentSize(width, height)
@@ -15,12 +20,6 @@ export async function listWindow(app) {
     }, [width, height, zoom])
     await frame()
   }
-  return { w, win, errors, check, frame, resize }
-}
-
-// 检查实际滚动节点和同级按钮，嵌套列表回顶不能带动祖先。
-export function listChecks(w, win, shots) {
-  const frame = () => w.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size = 40 } = {}) {
     const list = scope.locator(selector)
     const button = scope.locator(selector + ' + .list-return .back-to-top')
@@ -88,7 +87,66 @@ export function listChecks(w, win, shots) {
     console.log('PASS', selector, shot ?? '', threshold, metrics.y, ...metrics.edges)
     return true
   }
-  return { check, frame }
+  return { check, frame, resize }
+}
+
+export async function checkRecentSearches(w, win) {
+  const { frame, check, resize } = listChecks(w, win)
+  await w.locator('.lookup-recent').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  const historyList = w.locator('.lookup-recent .history-chips')
+  const historyReturn = w.locator('.lookup-recent .back-to-top')
+  // 用滚动条内侧到行尾的实测距离判定留白，不能把按钮未出现时的固定空列当作安全区。
+  const historyGeometry = () => historyList.evaluate(el => {
+    const list = el.getBoundingClientRect()
+    const right = list.left + el.clientLeft + el.clientWidth
+    const rows = [...el.querySelectorAll('.lookup-chip')]
+    const gaps = rows.map(row => right - row.getBoundingClientRect().right)
+    const visible = rows.filter(row => {
+      const rect = row.getBoundingClientRect()
+      return rect.top >= list.top - 1 && rect.bottom <= list.bottom + 1
+    })
+    return {
+      count: rows.length,
+      gap: [Math.min(...gaps), Math.max(...gaps)],
+      width: rows[0].getBoundingClientRect().width,
+      hit: visible.length > 0 && visible.every(row => {
+        const remove = row.querySelector('.lookup-remove')
+        const box = remove.getBoundingClientRect()
+        return remove.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+      })
+    }
+  })
+  const initialHistory = await historyGeometry()
+  assert.ok(initialHistory.gap.every(gap => Math.abs(gap - 4) <= 1) && initialHistory.hit, JSON.stringify(initialHistory))
+  await historyList.evaluate(el => { el.scrollTop = Math.floor(el.scrollHeight / 2) })
+  await historyReturn.waitFor()
+  await frame()
+  assert.deepEqual(await historyGeometry(), initialHistory)
+  await historyList.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await frame()
+  assert.deepEqual(await historyGeometry(), initialHistory)
+  await historyList.locator('.lookup-remove').last().click()
+  await historyList.locator('.lookup-remove:focus').waitFor()
+  assert.deepEqual(await historyGeometry(), { ...initialHistory, count: initialHistory.count - 1 })
+  await check('.lookup-recent .history-chips', { size: 40, keyboard: true })
+
+  // 单行窗口向下停在两个关键词中间时，必须至少有一个完整可点击的选项。
+  const previous = await win.evaluate(b => [...b.getContentSize(), b.webContents.getZoomFactor()])
+  try {
+    await resize(690, 490, 2)
+    await w.waitForFunction(() => innerHeight <= 250)
+    await historyList.evaluate(el => {
+      const rows = el.querySelectorAll('.lookup-chip')
+      el.scrollTop = (rows[4].offsetTop + rows[5].offsetTop) / 2 - rows[0].offsetTop
+    })
+    await historyReturn.waitFor()
+    await frame()
+    const narrow = await historyGeometry()
+    assert.ok(narrow.hit && narrow.gap.every(gap => Math.abs(gap - 4) <= 1), JSON.stringify(narrow))
+    await check('.lookup-recent .history-chips', { last: '.lookup-chip:last-child' })
+  } finally {
+    await resize(...previous)
+  }
 }
 
 // 在同一帧检查按钮、滚动边界和实际命中。长列表反馈和多层弹窗共用这一几何检查。
@@ -98,7 +156,13 @@ export async function checkReturnGeometry(list, selector, last, size = 40) {
     const b = target.getBoundingClientRect()
     const bounds = el.getBoundingClientRect()
     // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
-    const side = el.dataset.returnSide === 'true'
+    const side = el.dataset.returnDock === 'side'
+    const inHeader = el.dataset.returnDock === 'header'
+    // 窄窗的设置分类只显示单列图标，按钮独立停靠在列表下方，不能遮住最后一项。
+    const below = el.matches('.pref-side nav') && matchMedia('(max-width: 530px)').matches
+    const sidebar = below && el.parentElement.getBoundingClientRect()
+    const symbol = inHeader && el.parentElement.querySelector('.history-symbol').getBoundingClientRect()
+    const title = inHeader && el.parentElement.querySelector('.search-caption').getBoundingClientRect()
     const left = side ? bounds.right : bounds.left
     const right = side
       ? Math.min(innerWidth, bounds.right + parseFloat(getComputedStyle(el).marginInlineEnd))
@@ -116,20 +180,28 @@ export async function checkReturnGeometry(list, selector, last, size = 40) {
     const edge = side ? right : bounds.left + el.clientLeft + el.clientWidth
     return {
       rect: [b.x, b.y, b.width, b.height],
-      edges: [edge - b.right, floor - b.bottom],
+      // 标题复用原图标中心。浮动及侧边按钮仍逐边核对可见区的八像素间距。
+      edges: inHeader
+        ? [symbol.x + symbol.width / 2 - b.x - b.width / 2, symbol.y + symbol.height / 2 - b.y - b.height / 2]
+        : below ? [edge - b.right, b.top - bounds.bottom, sidebar.bottom - b.bottom]
+        : [edge - b.right, floor - b.bottom],
+      expected: inHeader ? [0, 0] : below ? [8, 10, 10] : [8, 8],
       bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
       cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
       hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
         target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
       inside: b.left >= left - 1 && b.right <= right + 1 &&
-        b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1,
-      clear: !!final && (final.bottom <= b.top + 1 || final.right <= b.left + 1) &&
-        (el.dataset.returnSide !== 'inside' || Array.from(el.children).every(row => row.getBoundingClientRect().right <= b.left + 1)),
+        (inHeader ? b.top >= -1 && b.bottom <= bounds.top + 1
+          : below ? b.top >= bounds.bottom - 1 && b.bottom <= sidebar.bottom + 1
+          : b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1),
+      clear: !!final && (inHeader
+        ? b.right <= title.left + 1 && final.top >= b.bottom - 1 && parseFloat(getComputedStyle(el).paddingInlineEnd) <= 4
+        : final.bottom <= b.top + 1 || final.right <= b.left + 1),
       bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop
     }
   }, last)
   // 锚点坐标保留分数，滚动区的 clientWidth 则是整数。
-  assert.ok(metrics.rect.slice(2).every(n => Math.abs(n - size) < 1) && metrics.edges.every(n => Math.abs(n - 8) <= 1),
+  assert.ok(metrics.rect.slice(2).every(n => Math.abs(n - size) < 1) && metrics.edges.every((n, i) => Math.abs(n - metrics.expected[i]) <= 1),
     selector + ' ' + JSON.stringify(metrics))
   assert.ok(metrics.hit && metrics.inside, selector + ' ' + JSON.stringify(metrics))
   return metrics

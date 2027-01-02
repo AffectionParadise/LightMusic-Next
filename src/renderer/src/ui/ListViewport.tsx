@@ -16,8 +16,8 @@ type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
   ref?: Ref<HTMLElementTagNameMap[T]>
   en: boolean
   enabled?: boolean
-  /** 封面墙在滚动条外留位，换行的历史标签在滚动条内留位，二者都不追加空行。 */
-  sideDock?: boolean | 'inside'
+  /** 侧边停靠避开整格封面等操作，标题停靠复用标题图标的位置。两者都不占用末行。 */
+  returnDock?: 'side' | 'header'
   /** 虚拟列表在恢复滚动位置前同步更新末行占位。 */
   contentHeight?: number
   onReturn?: () => void
@@ -25,7 +25,7 @@ type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
 
 // 保留原滚动节点和子项，以支持虚拟行、吸顶标题、滚动恢复及无障碍网格。按钮作为锚定的同级节点。
 export function ListViewport<T extends Tag = 'div'>({
-  as, en, enabled = true, sideDock = false, contentHeight, onReturn, ref, style, ...props
+  as, en, enabled = true, returnDock, contentHeight, onReturn, ref, style, ...props
 }: Props<T>) {
   const anchorName = '--list-' + useId()
   const viewport = useRef<HTMLElementTagNameMap[T]>(null)
@@ -43,7 +43,8 @@ export function ListViewport<T extends Tag = 'div'>({
       '.content, .hist-page, .queue-full, [data-list-viewport], .reveal-overlay, [role="dialog"], dialog'
     )
     const parent = outer?.hasAttribute('data-list-viewport') ? outer : null
-    const page = outer?.matches('.content, .hist-page, .queue-full') ? outer : null
+    const inHeader = returnDock === 'header'
+    const page = !inHeader && outer?.matches('.content, .hist-page, .queue-full') ? outer : null
     let distance = 0
     let clearance = 0
     let scrollable = false
@@ -83,16 +84,18 @@ export function ListViewport<T extends Tag = 'div'>({
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
       clearance = space ? space + gap : 0
-      // 一小段滚动后即可返回，大窗口不必先滚满一屏。
-      // 外层滚动只改变可见高度。保留侧边占位，避免遮挡变化引发虚拟行反复换行。
-      fits = list.clientHeight - covered >= size + 8
-      distance = list.clientHeight >= size + 8 && list.clientWidth >= size
+      // 标题按钮不覆盖行，即使只显示一行也能回顶。其余列表按实际可见高度显示，避免遮挡变化引发反复换行。
+      const minHeight = inHeader ? 1 : size + 8
+      fits = list.clientHeight - covered >= minHeight
+      distance = list.clientHeight >= minHeight && list.clientWidth >= size
         ? Math.min(144, Math.max(48, height / 3)) : 0
       list.toggleAttribute('data-return-short', bounds.short)
       if (placement.limit === null) list.style.removeProperty('--list-limit')
       else list.style.setProperty('--list-limit', placement.limit + 'px')
       list.style.setProperty('--return-space', placement.reserve + 'px')
       list.style.setProperty('--return-inline', placement.inline + 'px')
+      list.style.setProperty('--return-width', placement.width + 'px')
+      list.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-inset', placement.inset + 'px')
       host.style.setProperty('--clearance', placement.clearance + 'px')
@@ -169,7 +172,7 @@ export function ListViewport<T extends Tag = 'div'>({
       }
     })
     children.observe(list, { childList: true, attributes: true, attributeFilter: ['class', 'style'] })
-    if (parent) children.observe(parent, { attributeFilter: ['data-return-space', 'data-return-side', 'class'] })
+    if (parent) children.observe(parent, { attributeFilter: ['data-return-space', 'data-return-dock', 'class'] })
     // 播放栏抬升、引导条收起时滚动容器的外框尺寸可能不变。
     if (main) children.observe(main, { attributeFilter: ['style'], childList: true })
     observe()
@@ -190,13 +193,13 @@ export function ListViewport<T extends Tag = 'div'>({
       host.removeEventListener('wheel', wheel)
       window.removeEventListener('resize', measure)
     }
-  }, [as, enabled, sideDock, contentHeight])
+  }, [as, enabled, returnDock, contentHeight])
 
   return (
     <>
       {createElement(as ?? 'div', {
         tabIndex: -1, ...props, ref: viewport, style: { ...style, anchorName },
-        'data-list-viewport': '', 'data-return-side': sideDock || undefined
+        'data-list-viewport': '', 'data-return-dock': returnDock
       })}
       <div ref={anchor} className="list-return" style={{ positionAnchor: anchorName }}>
         <Reveal mode="overlay">

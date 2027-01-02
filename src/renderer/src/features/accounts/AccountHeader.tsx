@@ -76,7 +76,7 @@ export function AccountHeader({ account: a, en, browser, button, showStatus }: P
       <div id="account-session-panel">
         <Reveal mode="details" keepTriggerVisible={false}>
           {sessionOpen && (
-            <ListViewport en={en} sideDock={!short} className="account-session-scroll scroll">
+            <ListViewport en={en} returnDock={short ? undefined : 'side'} className="account-session-scroll scroll">
               <SessionPanel en={en} account={a}>
                 {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
                 {(a.canRenew || a.sessionControls) &&

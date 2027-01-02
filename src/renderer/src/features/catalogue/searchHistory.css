@@ -50,8 +50,45 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.history-block {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  /* 只让列表占据标题以下的剩余高度，避免最矮窗口被两行内容撑开。 */
+  grid-template-rows: auto minmax(0, 1fr);
+  --history-gap: 10px;
+  gap: var(--history-gap) 8px;
+  align-items: center;
+}
+.history-block > .search-caption {
+  grid-area: 1 / 2;
+  margin: 0;
+  min-width: 0;
+  gap: 4px;
+}
+.history-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+/* 历史图标与回顶共用同一格。滚动时不改变标题、删除键和长关键词的位置。 */
+.history-block > :is(.history-symbol, .list-return) {
+  grid-area: 1 / 1;
+  place-self: center;
+}
+.history-symbol {
+  color: var(--accent);
+  pointer-events: none;
+  transition: opacity var(--disclosure-fade) ease-out;
+}
+.history-block:has(> .list-return > .reveal-overlay:not([inert])) > .history-symbol {
+  opacity: 0;
+}
 .lookup-recent {
   position: absolute;
+  row-gap: 6px;
   top: calc(100% - 42px);
   inset-inline-end: 2px;
   width: min(365px, calc(100cqw - 6px));
@@ -67,7 +104,7 @@
   z-index: 8;
 }
 .lookup-recent .search-caption {
-  margin: 0 2px 6px;
+  margin-inline-end: 2px;
   font-size: 14px;
 }
 .search-caption small {
@@ -84,11 +121,21 @@
   color: var(--fg);
 }
 .history-chips {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
   --keyword-height: 36px;
   --keyword-gap: 8px;
   gap: var(--keyword-gap);
   overflow-y: auto;
   scroll-snap-type: y proximity;
+}
+@media (max-height: 300px) {
+  /* 仅够一行时，松手后不能停在两个半行之间。回顶动画仍可以连续滚动。 */
+  .history-chips {
+    scroll-snap-type: y mandatory;
+  }
 }
 .history-chips[data-returning] {
   scroll-snap-type: none;
@@ -96,9 +143,9 @@
 .search-start .history-chips {
   display: flex;
   flex-wrap: wrap;
-  /* 常规窗口显示三行。矮窗口允许标题滚出，保留回顶按钮与末行的完整命中区。 */
+  /* 常规窗口显示三行。矮窗口从可用高度扣除标题、行距和外层滚动边距，回顶键与末行同时可见。 */
   --step: calc(var(--keyword-height) + var(--keyword-gap));
-  --history-height: min(var(--list-limit, 100vh), var(--search-room, 100vh) - 12px);
+  --history-height: calc(min(var(--list-limit, 100vh), var(--search-room, 100vh)) - var(--return-size, 40px) - var(--history-gap) - 10px);
   max-height: calc(round(down, clamp(var(--step), var(--history-height) + var(--keyword-gap), 3 * var(--step)), var(--step)) - var(--keyword-gap));
 }
 .lookup-chip {
@@ -211,6 +258,7 @@
   padding-inline-start: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .history-symbol,
   .lookup-chip,
   .lookup-chip :is(button, svg),
   .lookup-remove::after {

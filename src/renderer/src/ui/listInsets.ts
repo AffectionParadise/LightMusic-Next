@@ -9,8 +9,8 @@ export function listInsets(el: HTMLElement) {
   const dock = parseFloat(style.scrollPaddingBottom) || 0
   const height = el.clientHeight - top - dock
   // 矮列表放不下按钮和一整行时在行尾留位，不缩小按钮，也不把末行滚出可见区。
-  const short = !el.dataset.returnSide && height < 108 && el.clientWidth >= 132
-  const space = short || el.dataset.returnSide ? 0 : 60
+  const short = !el.dataset.returnDock && height < 108 && el.clientWidth >= 132
+  const space = short || el.dataset.returnDock ? 0 : 60
   const paddingEnd = parseFloat(style.paddingInlineEnd) || 0
   return { top, height, dock, size, short, space, paddingEnd, bottom: dock + space, overflow: style.overflowY, gap: parseFloat(style.rowGap) || 0 }
 }
@@ -34,16 +34,18 @@ export function returnOverlap(el: HTMLElement) {
 // 锚点位于边框外沿。横向和纵向都以可滚动内容为准，排除边框和原生滚动条。
 export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bounds: ReturnType<typeof listInsets>, covered = 0) {
   const { size, space, short, paddingEnd } = bounds
-  const outside = el.dataset.returnSide === 'true'
+  const dock = el.dataset.returnDock
+  const outer = parent && listInsets(parent)
+  const limit = outer && (outer.overflow === 'auto' || outer.overflow === 'scroll') ? Math.max(0, outer.height) : null
+  // 标题已经包含按钮，列表和外层滚动区都无需为它让位。
+  if (dock === 'header') return { reserve: 0, limit, inset: 0, inline: 0, width: 0, clearance: 0 }
   const reserve = space || sideSpace
   const right = Math.max(0, el.offsetWidth - el.clientLeft - el.clientWidth)
   const bottom = Math.max(0, el.offsetHeight - el.clientTop - el.clientHeight)
   const edge = Math.min(edgeGap, Math.max(0, (el.clientWidth - size) / 2))
-  let inset = outside ? -(reserve + size) / 2 : right + edge
-  const outer = parent && listInsets(parent)
-  const limit = outer && (outer.overflow === 'auto' || outer.overflow === 'scroll') ? Math.max(0, outer.height) : null
+  let inset = dock === 'side' ? -(reserve + size) / 2 : right + edge
   // 外层允许滚动不代表有回顶按钮。用滚动前的最下沿判断停靠区能否相交，避免随滚动左右跳动。
-  if (!outside && limit !== null && outer && parent?.matches('[data-return-space]:not([data-return-side])')) {
+  if (!dock && limit !== null && outer && parent?.matches('[data-return-space]:not([data-return-dock])')) {
     const outerRect = parent.getBoundingClientRect()
     const innerRect = el.getBoundingClientRect()
     if (innerRect.bottom + parent.scrollTop > outerRect.bottom - outer.bottom) {
@@ -52,7 +54,8 @@ export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bou
     }
   }
   const clearance = bottom + covered + edgeGap
-  // 表单只补齐边距和焦点环。标签列表的内边距由本次测量直接给出，不重复扣除旧值。
-  const inline = Math.max(0, inset + size + 4 - right - (short || el.dataset.returnSide === 'inside' ? 0 : paddingEnd))
-  return { reserve, limit, inset, inline, clearance }
+  // 直接为列表留位时用完整宽度，内层卡片只补足列表边距以外的部分。两者都包含焦点环。
+  const width = dock ? 0 : Math.max(0, inset + size + 4 - right)
+  const inline = short ? width : Math.max(0, width - paddingEnd)
+  return { reserve, limit, inset, inline, width, clearance }
 }

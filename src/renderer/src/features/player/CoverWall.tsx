@@ -217,7 +217,7 @@ export const Wall = memo(function Wall({
     <ListViewport
       en={en}
       enabled={width > 0 && !loop}
-      sideDock={height < 2 * maxCell}
+      returnDock={height < 2 * maxCell ? 'side' : undefined}
       contentHeight={contentHeight}
       onReturn={manualScroll}
       ref={viewport}

@@ -424,7 +424,7 @@ export function AccountPage(props: Props) {
     <>
       <ListViewport
         en={en}
-        sideDock={short}
+        returnDock={short ? 'side' : undefined}
         className={short ? 'scroll account-viewport' : 'account-stack'}
         ref={short ? bindView : undefined}
       >

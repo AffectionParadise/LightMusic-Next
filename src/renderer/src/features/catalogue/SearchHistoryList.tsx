@@ -41,15 +41,15 @@ export function SearchHistoryList({
   return (
     <section
       id={showHistory ? 'lookup-history-panel' : undefined}
-      className={showHistory ? 'lookup-recent' : undefined}
+      className={showHistory ? 'history-block lookup-recent' : 'history-block'}
       aria-label={cn('最近搜索', 'Recent searches')}
     >
+      <History className="history-symbol" size={18} aria-hidden="true" />
       <div className="search-caption">
-        <History aria-hidden="true" />
-        {cn('最近搜索', 'Recent searches')}
-        <small>
-          {label} · {history.length}
-        </small>
+        <span className="history-title">
+          {cn('最近搜索', 'Recent searches')}
+          <small>{label} · {history.length}</small>
+        </span>
         <button
           type="button"
           className="btn"
@@ -60,7 +60,7 @@ export function SearchHistoryList({
           <Icon name="clearSearches" size={18} />
         </button>
       </div>
-      <ListViewport en={en} className="history-chips" sideDock="inside">
+      <ListViewport en={en} className="history-chips" returnDock="header">
         {history.map((term) => (
           <span key={term} className="lookup-chip" {...recentMenu.bind(kind + ':' + term)}>
             {recentMenu.render(

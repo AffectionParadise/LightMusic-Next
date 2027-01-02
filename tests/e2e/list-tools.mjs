@@ -82,13 +82,22 @@ const tasks = {
     )))
     await click('智能歌单')
     await w.locator('.smart-saved-row').last().waitFor()
+    const checkEdit = async selector => {
+      const gap = await w.locator(selector).evaluate(el => {
+        const right = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
+        return right - el.querySelector('.smart-heading').getBoundingClientRect().right
+      })
+      assert.ok(Math.abs(gap - 52) <= 1, selector + ' 规则编辑区右边距 ' + gap)
+    }
     await resize(970, 545, 1.2)
     await check('.smart-library')
     await w.locator('.smart-library').evaluate(el => { el.scrollTop = 130 })
     await check('.smart-edit', { keyboard: true })
+    await checkEdit('.smart-edit')
     assert.ok(await w.locator('.smart-library').evaluate(el => Math.abs(el.scrollTop - 130) < 1))
     await resize(735, 545, 1.5)
     await check('.music-smart')
+    await checkEdit('.music-smart')
     for (const area of ['.smart-library', '.smart-edit'])
       assert.equal(await w.locator(area).evaluate(el => el.hasAttribute('data-return-space')), false)
   },
@@ -143,7 +152,17 @@ const tasks = {
   async playback() {
     await open('playbackTools')
     await resize(900, 580, 1.75)
-    await check('.playback-tools .tool-body')
+    const body = '.playback-tools .tool-body'
+    await check(body)
+    await resize(690, 490, 2)
+    await check(body, { keyboard: true })
+    // 按可见右边界检查卡片和外层的合计留白，矮窗口不能重复扣除同一个回顶按钮。
+    const gaps = await w.locator(body).evaluate(el => {
+      const right = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
+      return [...el.querySelectorAll('.tool-section')].map(card =>
+        right - card.getBoundingClientRect().right + parseFloat(getComputedStyle(card).paddingRight))
+    })
+    assert.ok(gaps.length && gaps.every(gap => gap <= 69), '播放工具右边距 ' + gaps)
   },
   async progress() {
     await open('homeLibrary')

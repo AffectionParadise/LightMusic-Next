@@ -3,7 +3,7 @@ import { watchPixelRatio } from './displayLayout'
 
 // 回顶按钮悬浮在末行上方。拖柄、阅读位置和缩窗后的最大高度须使用同一块可操作区域。
 function editorHeight(pane: HTMLElement) {
-  const reserve = pane.matches('[data-return-space]:not([data-return-side])') ? listInsets(pane).space : 0
+  const reserve = pane.matches('[data-return-space]:not([data-return-dock])') ? listInsets(pane).space : 0
   return pane.clientHeight - reserve
 }
 

@@ -41,11 +41,19 @@ try {
     for (const enabled of [true, false]) {
       const recorder = await stems.evaluateHandle(el => {
         const card = el.closest('.pref-card')
+        const row = el.closest('.setting-line')
+        const help = row.querySelector('.setting-info')
         const points = []
         function sample() {
           const r = el.getBoundingClientRect()
           const back = document.querySelector('.pref-page + .list-return .back-to-top')
-          points.push([r.right, back?.getBoundingClientRect().left - r.right, card.getBoundingClientRect().right - r.right])
+          // 分轨开关跟随说明按钮。分别量取控件间距与整行到卡片边缘的留白。
+          const edge = row.getBoundingClientRect().right
+          points.push([
+            r.right, back?.getBoundingClientRect().left - Math.max(edge, r.right),
+            card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).borderRightWidth) - edge,
+            r.left - help.getBoundingClientRect().right
+          ])
           id = requestAnimationFrame(sample)
         }
         let id
@@ -69,6 +77,7 @@ try {
       console.log(JSON.stringify({ width, height, zoom, enabled, frames: samples.length, shift, gap, inset }))
       assert.equal(await stems.isChecked(), enabled)
       assert.ok(samples.length > 1 && shift < 1, 'switch shifted horizontally')
+      assert.ok(samples.every(point => point[3] >= 4 && point[3] <= 12), 'switch detached from help button')
       assert.ok(inset <= 32, 'unexpected empty column')
       assert.ok(gap >= 3, 'return button overlaps the switch focus ring')
       if (!enabled) continue
