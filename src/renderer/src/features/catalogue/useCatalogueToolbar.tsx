@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, LoaderCircle } from 'lucide-react'
 import type { Entity } from '../../../../shared/model'
 import { sourceIcon } from '../tracks/TrackBadges'
-import { installedSources } from '../../../../shared/sources'
+import { sourceChoices } from '../../../../shared/sources'
 import { sourceName } from '../../../../shared/catalogue'
 import { entityKey } from '../../../../shared/model'
 import { canComment, type CommentTarget } from '../../../../shared/comments'
@@ -213,7 +213,7 @@ export function useCatalogueToolbar(
             </Btn>
             <SourcePicker
               value={source}
-              options={['ALL', ...installedSources]}
+              options={sourceChoices}
               label={cn('推荐音源', 'Discover source')}
               en={en}
               onChange={changeSource}

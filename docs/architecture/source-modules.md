@@ -6,7 +6,7 @@
 
 **负责的内容**
 
-- **[shared/sources.ts](../../src/shared/sources.ts)** 保留源代码、名称和旧版数字编号。只把已安装音源的清单提供给界面和设置
+- **[shared/sources.ts](../../src/shared/sources.ts)** 保留来源代码、名称和旧版数字编号。`installedSources` 供已安装适配器使用，选源入口读取 `selectableSources`，需要「全部音源」时使用 `sourceChoices`。清单标记 `selectable: false` 的维基共享仍可处理原有曲目和显式测试请求
 - **[manifest.ts](../../src/services/sources/kg/manifest.ts)** 纯数据，声明搜索分组、目录页类型、展示顺序、播放、视频、歌词及可选热榜编号
 - **[index.ts](../../src/services/sources/kg/index.ts)** 将该平台支持的实现按 [SourceAdapter](../../src/services/sources/contract.ts) 组合成一个适配器
 - **search.ts、browse.ts、hints.ts** 平台搜索、字段转换、目录、热词和联想。各平台按能力提供文件
@@ -54,6 +54,12 @@
 2. 保留 [channels](../../src/shared/sources.ts) 中的旧身份及顺序。曾导入的歌曲仍保留来源字段。恢复相同目录并重新构建可再次使用该平台。
 3. 运行 `npm run typecheck` 和 `npm run build`。搜索、推荐目录、歌词与播放都会按剩余清单分派。旧来源无法解析时仍可使用其他已安装音源的换源功能，前提是能找到匹配曲目。
 4. 默认完整源码可运行 `npm run test:source-modules`。测试在临时副本中分别排除单个、多个和全部目录，验证 Vite 模块装载、旧编号、分类、搜索、链接、歌词及播放拒绝。临时副本使用服务层和共享模块，不会修改原目录。完整平台的接口用例应在完整源码中运行。
+
+## 只隐藏选源入口
+
+需要兼容旧曲目时，在清单中设置 `selectable: false`，保留原始编号、适配器注册和媒体校验。恢复旧偏好时只接受可选来源。读取已有收藏、队列和曲目详情仍按原始编号查找来源。
+
+完整构建后运行 [`node tests/e2e/commons-visibility.mjs`](../../tests/e2e/commons-visibility.mjs)。它用临时曲库启动两次应用，核对搜索、推荐、设置及命令面板，检查旧录音的来源和新选项能否同时保留。联网验证见[维基共享录音测试](../guides/musicdl.md#无需登录的公开无损录音)。
 
 ## 接入一个平台
 

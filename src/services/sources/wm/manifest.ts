@@ -2,6 +2,7 @@ import type { SourceManifest } from '../../../shared/sources'
 
 export default {
   group: 'other',
+  selectable: false,
   playable: true,
   lyrics: false,
   video: false,

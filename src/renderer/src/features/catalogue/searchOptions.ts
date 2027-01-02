@@ -1,4 +1,4 @@
-import { musicSearchChannels } from '../../../../shared/sources'
+import { isSelectableSource, musicSearchChannels } from '../../../../shared/sources'
 import { sourcesFor } from '../../../../shared/catalogue'
 import type { IconName } from '../../ui/Controls'
 
@@ -16,6 +16,6 @@ export const searchIcons = {
 } as const satisfies Record<string, IconName>
 
 export function searchSources(kind: string) {
-  const keys = kind === 'music' ? musicSearchChannels : sourcesFor(kind)
+  const keys = (kind === 'music' ? musicSearchChannels : sourcesFor(kind)).filter(isSelectableSource)
   return kind.endsWith('Id') ? keys : ['ALL', ...keys]
 }

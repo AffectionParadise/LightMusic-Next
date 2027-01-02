@@ -5,6 +5,7 @@ import { appendPage } from '../../../../core/appendPage'
 import { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { searchTerms } from '../../ui/searchHighlight'
 import { programInput, programLink } from '../../../../shared/radio'
+import { sourceChoice } from '../../../../shared/sources'
 import { validTarget } from '../catalogue/searchTarget'
 import type { Track } from '../../../../shared/model'
 import { anotherPage, isLookup, repeatedSites, type SearchPage } from '../../../../shared/lookup'
@@ -30,7 +31,7 @@ export function useLibrarySearch({
 }: SearchOptions) {
   const cn = (a: string, b: string) => (en ? b : a)
   const p = s.prefs
-  const initialSource = (s.prefs.rememberSources && s.sourceMemory.music) || s.prefs.defaultSource
+  const initialSource = sourceChoice(p.rememberSources && s.sourceMemory.music) ?? sourceChoice(p.defaultSource) ?? 'ALL'
   const [kind, setKind] = useState(() => {
     if (start.page === 'find-user') return 'user'
     const saved = choice<string>('tab', 'search.kind', [

@@ -3,7 +3,7 @@ import { ask } from '../decision'
 import type { Command } from '../../shared/model'
 import { sections } from '../../core/behavior'
 import type { Library } from '../library/library'
-import { sourceManifest } from '../../shared/sources'
+import { sourceChoice } from '../../shared/sources'
 import { isLookup } from '../../shared/lookup'
 
 export async function historyCommand(
@@ -91,7 +91,7 @@ export async function historyCommand(
       if (
         ['music', 'discover', ...sections].includes(c.id) &&
         c.name &&
-        (c.name === 'ALL' || sourceManifest(c.name))
+        sourceChoice(c.name)
       )
         s.sourceMemory[c.id] = c.name
       break

@@ -1,6 +1,6 @@
 import type { State } from '../../../../shared/model'
 import { useRef, useState } from 'react'
-import { installedSources, songChannels } from '../../../../shared/sources'
+import { selectableSources, songChannels } from '../../../../shared/sources'
 import { searchKinds } from '../../../../shared/lookup'
 import { sourceName, sourcesFor } from '../../../../shared/catalogue'
 import { ChoiceSetting, SettingExplanation } from './SettingExplanation'
@@ -21,7 +21,7 @@ export function SearchPrivacySummary({s, en}: {s: State; en: boolean}) {
 }
 
 const supported = new Set(searchKinds.flatMap(kind => kind === 'music' ? [...songChannels] : sourcesFor(kind)))
-const choices = installedSources.filter(code => supported.has(code))
+const choices = selectableSources.filter(code => supported.has(code))
 
 function SourceSelection({p, cn, set}: SettingControls) {
   const skip = p.searchExcludedSources.split(',').filter(Boolean)

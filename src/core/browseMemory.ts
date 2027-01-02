@@ -2,6 +2,7 @@ import type { Prefs, State } from '../shared/model'
 import { privateMode } from '../shared/playHistory'
 import { libraryPage, type LibraryPage } from './libraryPage'
 import { sourceSectionOwner } from '../shared/sourceSections'
+import { selectableSources, sourceChoice } from '../shared/sources'
 
 export const memorySwitches = {
   tab: 'rememberTabs', source: 'rememberSources', filter: 'rememberFilters', sort: 'rememberSort',
@@ -52,13 +53,18 @@ export function searchHistoryTicket(s: State) {
 
 // 三个搜索入口只在首屏成功时调用。浏览记忆与搜索历史的开关相互独立。
 export function rememberSearch(s: State, kind: string, source: string, term: string, ticket = searchHistoryTicket(s)) {
-  if (s.prefs.rememberSources && !browsePaused(s)) s.sourceMemory[kind] = source
+  if (s.prefs.rememberSources && !browsePaused(s) && sourceChoice(source)) s.sourceMemory[kind] = source
   if (ticket < 0 || ticket !== searchHistoryTicket(s)) return
   const music = kind === 'music'
   const history = music ? s.searches : s.catalogSearches[kind] || []
   const next = [term, ...history.filter(x => x !== term)].slice(0, s.prefs.searchLimit)
   if (music) s.searches = next
   else s.catalogSearches[kind] = next
+}
+
+// 旧版可能在本地浏览记忆和曲库中各存了一份来源。启动页预览与实际推荐页按同一顺序恢复。
+export function discoverSource(preferred: string | undefined, remembered: string | undefined) {
+  return sourceChoice(preferred) ?? sourceChoice(remembered) ?? selectableSources[0] ?? 'ALL'
 }
 
 export function listMemoryKey(page: string) {

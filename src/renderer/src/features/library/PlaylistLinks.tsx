@@ -1,5 +1,5 @@
 import { entityKey, type Entity, type List } from '../../../../shared/model'
-import { firstParty } from '../../../../shared/sources'
+import { firstParty, isSelectableSource } from '../../../../shared/sources'
 import { sourceName } from '../../../../shared/catalogue'
 import { validPlaylistId } from '../../../../shared/playlist'
 import type { Shared } from '../../lib/appContract'
@@ -41,7 +41,7 @@ function Targets({s,en,send,item}:Props & {item:Entity}) {
       const track=s.tracks[id]
       if (!track || track.video || track.missing || track.restricted) continue
       if (!track.source) destinations.add('local')
-      else if (firstParty.includes(track.source)) destinations.add(track.source)
+      else if (firstParty.includes(track.source) && isSelectableSource(track.source)) destinations.add(track.source)
     }
   }
   return <>{[...destinations].map(target=>{

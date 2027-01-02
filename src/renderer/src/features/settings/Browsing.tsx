@@ -4,10 +4,10 @@ import type { Shared } from '../../lib/appContract'
 import { SegmentSetting } from '../../ui/Controls'
 import { askUser } from '../../ui/DecisionDialog'
 import { clearMemory, effectiveRetention, recall } from '../../ui/browseMemory'
-import { launchPage, visiblePage } from '../../../../core/browseMemory'
+import { discoverSource, launchPage, visiblePage } from '../../../../core/browseMemory'
 import { sectionNames } from '../catalogue/sectionNames'
 import { recommendations, favoritePages, startupChoices } from '../../../../core/libraryPage'
-import { installedSources } from '../../../../shared/sources'
+import { selectableSources } from '../../../../shared/sources'
 import { sourceName, supports } from '../../../../shared/catalogue'
 import { sourceSectionOwner, sourceSections } from '../../../../shared/sourceSections'
 import { SettingExplanation } from './SettingExplanation'
@@ -34,10 +34,11 @@ export function StartupPage({ s, set, en }: Props) {
   const page = launchPage(s)
   const pages = targets.filter(([key]) => visiblePage(key, p)).map(([key, zh, english]) => [key, t(zh, english)])
     .concat(s.lists.slice(2).map((l) => [l.id, l.title]))
-  const source = (page.section && sourceSectionOwner(page.section)) ||
-    (mode === 'fixed' ? p.fixedSource : recall('source', 'online.' + page.page) || (p.rememberSources && s.sourceMemory.discover)) ||
-    'NC'
-  const stations = installedSources.filter((id) =>
+  const source = (page.section && sourceSectionOwner(page.section)) || discoverSource(
+    mode === 'fixed' ? p.fixedSource : recall('source', 'online.' + page.page),
+    mode !== 'fixed' && p.rememberSources ? s.sourceMemory.discover : undefined
+  )
+  const stations = selectableSources.filter((id) =>
     recommendations.some((key) => supports(id, key)) || sourceSections(id).length)
   const sections = (site: string) => Object.entries(sectionNames(site, en))
     .filter(([key]) => key !== 'saved' && supports(site, key))

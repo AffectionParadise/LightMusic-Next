@@ -10,6 +10,7 @@ for (const missing of [
   ['HK'],
   ['GG'],
   ['HF'],
+  ['WM'],
   ['NC', 'KG', 'XM', 'FA', 'BI', 'DB', 'QS'],
   ['QQ', 'MG', 'KW', 'QI', 'ME', 'HK', 'DT', 'HF', 'GG', 'FS', 'YY', 'LZ'],
   'NC KG QQ KW MG XM QI ME HK DB DT BI HF GG FS YY FA LZ QS WM'.split(' ')
@@ -32,7 +33,7 @@ for (const missing of [
       optimizeDeps: { noDiscovery: true }
     })
     const load = (path) => server.ssrLoadModule('/src/' + path + '.ts')
-    const { installedSources, channels, firstParty, lyricSources, sourceIndex } =
+    const { installedSources, selectableSources, channels, firstParty, lyricSources, sourceIndex } =
       await load('shared/sources')
     const { sourcesFor, supports, browseKinds } = await load('shared/catalogue')
     const { sourceAdapter } = await load('services/sources/registry')
@@ -51,6 +52,8 @@ for (const missing of [
       installedSources,
       Object.keys(channels).filter((id) => !missing.includes(id))
     )
+    assert.deepEqual(selectableSources, installedSources.filter((id) => id !== 'WM'))
+    assert.equal(firstParty.includes('WM'), !missing.includes('WM'))
     for (const [index, id] of Object.keys(channels).entries()) {
       assert.equal(sourceIndex(id), index)
       if (!missing.includes(id)) {

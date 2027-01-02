@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { lookupSources } from '../../src/services/search/lookup'
+import { searchSources } from '../../src/renderer/src/features/catalogue/searchOptions'
+import { canAttemptPlayback, installedSources, musicSearchChannels, sourceChoices, sourceIndex } from '../../src/shared/sources'
+import { canDownload } from '../../src/shared/download'
+import { sourceAdapter } from '../../src/services/sources/registry'
 import { qualityLabel, stream } from '../../src/services/online'
 import { renditionChecksums } from '../../src/services/media/mediaResponse'
 import { mediaHost } from '../../src/services/media/mediaPolicy'
@@ -15,6 +19,18 @@ const initial = async () => {
   return (await commons.search(filename, 1, signal))[0]
 }
 afterEach(() => vi.unstubAllGlobals())
+
+it('维基共享仅保留显式适配器和旧曲目能力，不出现在用户选源列表', async () => {
+  expect(sourceChoices).toEqual(['ALL', ...installedSources.filter(id => id !== 'WM')])
+  expect(searchSources('music')).toEqual(['ALL', ...musicSearchChannels.filter(id => id !== 'WM')])
+  expect(sourceIndex('WM')).toBe(19)
+  expect(sourceAdapter('WM')).toBe(commons)
+  const saved = await initial()
+  expect(saved.source).toBe('WM')
+  expect(canAttemptPlayback(saved)).toBe(true)
+  expect(canDownload(saved)).toBe(true)
+  expect(canDownload({ ...saved, noDownload: true })).toBe(false)
+})
 
 it('searches Commons only by explicit choice and keeps stable recording identity', async () => {
   const req = { term: '夜曲', kind: 'music', page: 1 } as const

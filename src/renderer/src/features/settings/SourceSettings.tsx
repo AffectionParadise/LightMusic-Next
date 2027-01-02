@@ -1,7 +1,7 @@
 import { DisclosureLabel, Reveal } from '../../ui/Disclosure'
 import type { ReactNode } from 'react'
 import type { Prefs, State } from '../../../../shared/model'
-import { installedSources } from '../../../../shared/sources'
+import { sourceChoices } from '../../../../shared/sources'
 import { SourcePicker } from '../catalogue/SearchPanel'
 import { numberChoice } from './numberChoice'
 import { lxFields } from './LxSourceSettings'
@@ -50,7 +50,7 @@ export function sourceSections({ s, en, set, check, range }: SourceControls): Se
               <div className="source-default">
                 <SourcePicker
                   value={p.defaultSource}
-                  options={['ALL', ...installedSources]}
+                  options={sourceChoices}
                   en={en}
                   label={searchTitle}
                   onChange={(defaultSource) => set({ defaultSource })}

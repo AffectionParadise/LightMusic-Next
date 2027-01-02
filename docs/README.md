@@ -62,7 +62,7 @@
 | [找回已有下载](guides/playback.md#找回已有下载) | 重新关联磁盘上已有的文件 |
 | [比较音质与版本](guides/lyrics-and-sources.md#无损偏好与手动换源) | 手动选择其他来源的同一录音 |
 | [音源配置](guides/lyrics-and-sources.md#lx-自定义音源) | 导入脚本、订阅和离线包，筛选、启用或[批量校验、导出与移除](architecture/lx-batch.md) |
-| [musicdl 备用接口](guides/musicdl.md) | 核对备用请求的适用范围 |
+| [musicdl 备用接口](guides/musicdl.md) | 核对备用请求的适用范围、维基共享旧曲目兼容性和公开录音验证方式 |
 
 </details>
 

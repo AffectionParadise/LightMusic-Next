@@ -68,7 +68,7 @@ The first screenshot shows multilingual lyrics for *Bad Apple!!*. The library, r
 | Task | Tools |
 | --- | --- |
 | Organize a library | Folder scans, tag and cover editing, missing-file checks, relinking and playlists with both local and online tracks |
-| Explore music | Category search and recommendations across 19 built-in sources. Available sections include charts, playlists, albums, artists, radio, programs, music videos and profiles |
+| Explore music | Search and browse 19 selectable sources for charts, playlists, albums, artists, radio, shows, music videos and profiles. Existing [Wikimedia Commons recordings](docs/guides/musicdl.md#无需登录的公开无损录音) stay in your library. |
 | Listen and practice | Choose gapless playback, crossfade or [AutoMix](docs/guides/automix.md). Adjust pitch and speed independently, or loop a line or an A–B range |
 | Read along | Word highlighting, glow and lift, spring scrolling, duet and backing parts, translations, romanization, Japanese readings and dual subtitles |
 | Style | Regular lyrics, [Folia 0.8.6 animations and mods](third-party/folia/README.md), 19 bundled themes, scene backgrounds, eight spectrum styles and local fonts |

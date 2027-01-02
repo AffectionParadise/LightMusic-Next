@@ -97,7 +97,7 @@ export function SourcePicker({
                     ? en
                       ? ' Hot'
                       : ' 热门'
-                    : k === 'WM' ? ' · CC0' : ' MV'
+                    : ' MV'
                 : ''
           return (
             <option key={k} value={k} className="source-option" style={sourceIcon(k)}>

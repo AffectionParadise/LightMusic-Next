@@ -6,7 +6,7 @@ import type { Prefs } from '../shared/model'
 import catalog from '../shared/catalog.json'
 import { windowPresets } from './layout'
 import { fonts } from '../shared/fonts'
-import { channels } from '../shared/sources'
+import { channels, sourceChoice } from '../shared/sources'
 type RecordData = Record<string, unknown>
 const record = (raw: unknown): RecordData =>
   typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as RecordData) : {}
@@ -216,7 +216,8 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   choice('cachePolicy', ['overflow', 'trim', 'manual'], behavior.cleanup)
   choice('startup', ['main', 'mini', 'tray'], behavior.startup)
   choice('volumeMode', ['last', 'fixed', 'muted'], behavior.volumeMode)
-  choice('defaultSource', sourceIds, behavior.defaultSource)
+  const defaultSource = sourceChoice(indexed(sourceIds, behavior.defaultSource))
+  if (defaultSource) prefs.defaultSource = defaultSource
   choice('doubleClick', ['source', 'replace', 'next', 'append'], behavior.doubleClick)
   choice('duplicate', ['rename', 'skip', 'ask'], behavior.conflict)
   choice('corners', ['small', 'normal', 'large'], behavior.corners)
@@ -280,7 +281,7 @@ export function readBehavior(raw: RecordData, prefs: Partial<Prefs>) {
   const sourceMemory: Record<string, string> = {},
     catalogSearches: Record<string, string[]> = {}
   for (const kind of ['music', ...sections]) {
-    const key = indexed(sourceIds, behavior['source.' + kind.toUpperCase()])
+    const key = sourceChoice(indexed(sourceIds, behavior['source.' + kind.toUpperCase()]))
     if (key) sourceMemory[kind] = key
     const history = raw[kind + 'HistorySearch']
     if (kind !== 'music' && Array.isArray(history))

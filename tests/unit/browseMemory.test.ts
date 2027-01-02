@@ -1,8 +1,35 @@
 import { test, expect } from 'vitest'
-import { browsePaused, launchPage, listMemoryKey, maxEntries, readMemory, viewId } from '../../src/core/browseMemory'
+import { readBehavior } from '../../src/core/behavior'
+import { browsePaused, discoverSource, launchPage, listMemoryKey, maxEntries, readMemory, rememberSearch, viewId } from '../../src/core/browseMemory'
 import { update } from '../../src/main/preferences/preferences'
 import { empty } from '../../src/shared/model'
 import { sourceSections } from '../../src/shared/sourceSections'
+
+test('旧版隐藏来源不覆盖有效默认值、推荐页和分类记忆', () => {
+  const s = empty()
+  update(s.prefs, { defaultSource: 'WM', fixedSource: 'WM' })
+  expect(s.prefs).toMatchObject({ defaultSource: 'ALL', fixedSource: '' })
+  update(s.prefs, { defaultSource: 'QQ', fixedSource: 'KG', rememberSources: true })
+  update(s.prefs, { defaultSource: 'WM', fixedSource: 'WM' })
+  expect(s.prefs).toMatchObject({ defaultSource: 'QQ', fixedSource: 'KG' })
+  expect(discoverSource('WM', 'WM')).toBe('NC')
+  expect(discoverSource('WM', 'KG')).toBe('KG')
+  expect(discoverSource('ALL', 'WM')).toBe('ALL')
+  expect(discoverSource('QQ', 'KG')).toBe('QQ')
+  rememberSearch(s, 'music', 'NC', '旧歌')
+  rememberSearch(s, 'music', 'WM', '原件')
+  expect(s.sourceMemory.music).toBe('NC')
+})
+
+test('按旧版编号导入偏好时跳过隐藏来源，保留同批的有效分类', () => {
+  const { prefs } = empty()
+  prefs.defaultSource = 'KG'
+  const { sourceMemory } = readBehavior({
+    behavior: { defaultSource: 19, 'source.MUSIC': 19, 'source.ARTIST': 2 }
+  }, prefs)
+  expect(prefs.defaultSource).toBe('KG')
+  expect(sourceMemory).toEqual({ artist: 'QQ' })
+})
 
 test('startup follows the selected strategy and falls back when its target vanishes', () => {
   const s = empty()

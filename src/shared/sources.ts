@@ -25,6 +25,7 @@ export const channels = {
 export type SourceId = keyof typeof channels
 export type SourceManifest = {
   group: 'song' | 'program' | 'other'
+  selectable?: boolean
   playable: boolean
   lyrics: boolean
   video: boolean
@@ -45,12 +46,17 @@ export function sourceManifest(source?: string) {
     : undefined
 }
 export const installedSources = stableIds.filter((id) => sourceManifest(id))
+// 隐藏选源入口不能改变稳定编号、已保存曲目的播放资格或显式调用的适配器。
+export const selectableSources = installedSources.filter((id) => sourceManifest(id)?.selectable !== false)
+export const isSelectableSource = (value: unknown) => selectableSources.some((id) => id === value)
+export const sourceChoices: readonly string[] = ['ALL', ...selectableSources]
+export const sourceChoice = (value: unknown) => sourceChoices.find((id) => id === value)
 const group = (name: SourceManifest['group']) =>
   installedSources.filter((id) => sourceManifest(id)?.group === name)
 export const songChannels = group('song')
 export const programOnly = group('program')
 export const otherChannels = group('other')
-// 独立曲库只接受用户明确选择的搜索，聚合搜索与自动匹配仍使用原来的歌曲来源。
+// 显式查询保留独立曲库和兼容接口。聚合搜索与自动匹配仍只使用常规歌曲来源。
 export const musicSearchChannels = [
   ...songChannels,
   ...otherChannels.filter((id) => id === 'LZ' || id === 'FA' || id === 'WM')

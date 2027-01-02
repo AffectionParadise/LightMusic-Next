@@ -18,7 +18,7 @@ import { LazyTail, ListEnd } from '../../ui/LazyTail'
 import { SearchX, UserRoundX } from 'lucide-react'
 import type { Entity, Track } from '../../../../shared/model'
 import { currentEntity } from '../../../../shared/profiles'
-import { installedSources, sourceManifest } from '../../../../shared/sources'
+import { discoverSource } from '../../../../core/browseMemory'
 import { supports, sourceName, sourcesFor } from '../../../../shared/catalogue'
 import { active as activeTrack, entityKey } from '../../../../shared/model'
 import { KugouPanel } from './KugouPanel'
@@ -42,13 +42,12 @@ export function Discover(props: DiscoverProps) {
   const [source, switchTo] = useState(() => {
     if (props.request?.source) return props.request.source
     const preferred = props.initialSource || (props.memoryScope && recall('source', 'online.' + props.memoryScope))
-    const previous = (preferred && (preferred === 'ALL' || sourceManifest(preferred)) && preferred) ||
-      (props.s.prefs.rememberSources && props.s.sourceMemory.discover) || 'NC'
+    const previous = discoverSource(preferred, props.s.prefs.rememberSources ? props.s.sourceMemory.discover : undefined)
     const owner = props.initialSection && sourceSectionOwner(props.initialSection)
     if (owner && props.initialSection && supports(owner, props.initialSection)) return owner
     if (props.initialSection && !supports(previous, props.initialSection))
       return sourcesFor(props.initialSection)[0] || 'ALL'
-    return previous === 'ALL' || sourceManifest(previous) ? previous : installedSources[0] || 'ALL'
+    return previous
   })
   const switched = useRef(false)
   function changeSource(id: string) {

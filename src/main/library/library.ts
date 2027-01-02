@@ -19,7 +19,7 @@ import { playlistOrigin } from '../../shared/playlist'
 import { styleIds, sections } from '../../core/behavior'
 import { restorePreferences, update } from '../preferences/preferences'
 import { libraryPage } from '../../core/libraryPage'
-import { sourceManifest } from '../../shared/sources'
+import { sourceChoice } from '../../shared/sources'
 import { resourceFavorites, backup } from '../../core/legacy'
 import { readMeta, favoriteKeys, readViews } from '../../core/favorites'
 import { publicInfo } from './publicTrack'
@@ -167,9 +167,8 @@ export class Library {
         s.deviceEffects = this.deviceEffects.view()
         if(s.prefs.rememberLibraryPage)s.navigation=libraryPage(save.navigation,s.lists)
         for (const key of ['music', 'discover', ...sections]) {
-          const id = save.sourceMemory?.[key]
-          if (typeof id === 'string' && (id === 'ALL' || sourceManifest(id)))
-            s.sourceMemory[key] = id
+          const id = sourceChoice(save.sourceMemory?.[key])
+          if (id) s.sourceMemory[key] = id
           const words = save.catalogSearches?.[key]
           if (sections.includes(key) && Array.isArray(words))
             s.catalogSearches[key] = words
