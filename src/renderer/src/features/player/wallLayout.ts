@@ -40,10 +40,10 @@ export function wallRadioEntries(entries: WallEntry[], current?: string, upcomin
 }
 
 // 行包含末尾间距，拖放到间距表示插在该行之后。
-export function wallDragTarget(y: number, length: number, height: number) {
+export function wallDragTarget(y: number, length: number, height: number, gap = 2) {
   if (y < 0 || y >= length * height) return
   const index = Math.floor(y / height)
-  return { index, after: y - index * height >= (height - 2) / 2 }
+  return { index, after: y - index * height >= (height - gap) / 2 }
 }
 
 export function wallEdgeSpeed(y: number, height: number) {

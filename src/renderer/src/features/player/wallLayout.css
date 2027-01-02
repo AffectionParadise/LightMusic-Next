@@ -446,11 +446,10 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   [data-suite="bravais"] .browse-text { padding: 0 5px 5px; }
 }
 @media (max-height: 500px) {
-  /* 封面墙本身可以滚出视口。索引按窗口定位，至少给标题、搜索、末行和回顶键留出空间。 */
-  .cover-browser:has(> .wall-drawer) { z-index: 5; }
+  /* 封面墙可以滚出视口，索引和遮罩只占用标题栏与实际播放栏之间的空间。 */
   .wall-scrim, .wall-drawer {
     position: fixed;
-    inset-block: var(--header-height) min(var(--dock-inset), max(6px, 100dvh - var(--header-height) - 222px));
+    inset-block: var(--header-height) var(--dock-inset);
   }
   .cover-browser:has(.wall-drawer:not([inert])) .wall-tools { interactivity: inert; }
 }
@@ -465,13 +464,57 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
 @container wall-index (height < 355px) {
   .wall-index .qb-now { display: none; }
 }
+/* 同一行容纳分类、搜索、返回目录、下一首播放和关闭。附加操作出现时不挤走列表末行。 */
 @container wall-index (height < 265px) {
-  .wall-index .queue-heading { position: absolute; inset: 6px 6px auto auto; z-index: 1; padding: 0; }
+  .queue-board.wall-index {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto 32px;
+    grid-template-rows: 32px minmax(0, 1fr);
+    gap: 2px 3px;
+    padding: 4px 6px 2px;
+  }
+  .queue-board.wall-index .queue-heading {
+    grid-area: 1 / 5;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+  }
   .wall-index .queue-heading > :not(button) { display: none; }
-  /* 关闭按钮只预留一列。PageTabs 测量自然宽度，含暂时折入更多菜单的选项。 */
-  .wall-index .queue-bar { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
-  .wall-index .queue-bar .qb-tabs { grid-column: 1; width: 100%; }
+  .queue-board.wall-index .queue-bar { display: contents; }
+  .wall-index .queue-bar .qb-tabs {
+    grid-area: 1 / 1;
+    width: var(--choices-width, max-content);
+    padding: 2px;
+    gap: 2px;
+  }
+  .wall-index .qb-tabs > button { height: 26px; font-size: 13px; }
+  .wall-index .page-tab-content { padding-inline: 6px; }
+  .queue-board.wall-index .queue-bar .clear-field {
+    grid-area: 1 / 2;
+    min-width: 0;
+    height: 32px;
+  }
+  .wall-index .wall-path-action { grid-area: 1 / 3; }
+  .wall-index .wall-insert-action { grid-area: 1 / 4; }
+  .wall-index :is(.wall-parent, .wall-insert, .queue-heading .btn) {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+  }
+  .wall-index :is(.wall-parent, .wall-insert) > span:not(.control-icon) { display: none; }
+  .wall-index .wall-entries { grid-area: 2 / 1 / 3 / -1; min-height: 0; }
 }
+@container wall-index (height < 265px) and (width >= 385px) {
+  .wall-index .page-tab-content > :is(svg, .control-icon) { display: none; }
+}
+@container wall-index (height < 265px) and (width < 385px) {
+  .wall-index .page-tab-content { font-size: 0; gap: 0; padding-inline: 7px; }
+}
+.wall-entries[data-compact] .wall-entry { gap: 6px; padding-inline: 4px; }
+.wall-entries[data-compact] .wall-entry > img.cover { width: 23px; height: 23px; }
+.wall-entries[data-compact] .wall-entry-label { font-size: 13px; }
+.wall-entries[data-compact] .wall-entry-label small { display: none; }
 .reduce .wall-stage *, .still-lists .wall-stage * { transition-duration: 0s; }
 @media (prefers-reduced-motion: reduce) {
   .wall-stage *, .cover-browser .reveal-overlay { transition-duration: 0s; }

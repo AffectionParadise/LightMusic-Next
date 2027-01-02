@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { wallDragTarget, wallEdgeSpeed } from './wallLayout'
+import type { useWallIndexViewport } from './useWallIndexPosition'
 
 type Entry = { key: string; id: string; label: string }
 type Reorder = {
@@ -8,12 +9,14 @@ type Reorder = {
   enabled: boolean
   entries: Entry[]
   version?: number
-  rowHeight: number
+  viewport: ReturnType<typeof useWallIndexViewport>
+  holdPosition: () => { top: number; release: (restore: boolean) => void }
   move: (key: string, anchor: string, after: boolean, version?: number, origin?: number) => void
 }
 
 // 虚拟行回收可能使 Chromium 原生拖动丢失放下和结束事件。按下转为拖动时由稳定视口捕获指针。
-export function useWallReorder({ view, cancel, enabled, entries, version, rowHeight, move }: Reorder) {
+export function useWallReorder({ view, cancel, enabled, entries, version, viewport, holdPosition, move }: Reorder) {
+  const { rowHeight, gap } = viewport
   const [source, show] = useState<Entry>()
   const [landing, point] = useState<{ key: string; side: 'before' | 'after' }>()
   const stop = useRef<(() => void) | null>(null)
@@ -28,7 +31,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       cancel.current = null
       stop.current?.()
     }
-  }, [cancel, enabled, version])
+  }, [cancel, enabled, version, viewport])
 
   function press(e: PointerEvent<HTMLButtonElement>, index: number) {
     if (!e.isPrimary || e.button !== 0) return
@@ -43,7 +46,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
     e.preventDefault()
     const { pointerId, clientX: fromX, clientY: fromY } = e
     const item = entries[index]
-    const origin = el.scrollTop
+    const origin = holdPosition()
     let active = false, frame = 0, previous = 0, remainder = 0
     let x = fromX, y = fromY
     let hit: ReturnType<typeof wallDragTarget>
@@ -64,7 +67,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
         const actual = el.scrollTop - before
         remainder = Math.abs(step - actual) < 1 ? step - actual : 0
       }
-      const next = inside ? wallDragTarget(el.scrollTop + offset, entries.length, rowHeight) : undefined
+      const next = inside ? wallDragTarget(el.scrollTop + offset, entries.length, rowHeight, gap) : undefined
       const target = next?.index === index ? undefined : next
       if (target?.index !== hit?.index || target?.after !== hit?.after) {
         hit = target
@@ -72,7 +75,7 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       }
       if (hit) {
         const start = hit.index * rowHeight - el.scrollTop
-        const seam = hit.after ? rowHeight - 2 : 0
+        const seam = hit.after ? rowHeight - gap : 0
         const line = Math.max(-start, Math.min(box.height - start - 2, seam))
         el.style.setProperty('--wall-drop', line + 'px')
       }
@@ -105,14 +108,14 @@ export function useWallReorder({ view, cancel, enabled, entries, version, rowHei
       cancelAnimationFrame(frame)
       // Esc 可在捕获前取消按下，若松开时指针仍在原按钮上，Chromium 仍会发送点击。
       if (!commit) suppress.current = true
-      if (!active) return
       const target = commit && hit
-      if (!target) el.scrollTop = origin
+      origin.release(active && !target)
+      if (!active) return
       if (el.hasPointerCapture(pointerId)) el.releasePointerCapture(pointerId)
       el.style.removeProperty('--wall-drop')
       show(undefined)
       point(undefined)
-      if (target) move(item.key, entries[target.index].key, target.after, version, origin)
+      if (target) move(item.key, entries[target.index].key, target.after, version, origin.top)
     }
     const abort = () => finish()
     stop.current = abort

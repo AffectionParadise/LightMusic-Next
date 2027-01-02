@@ -1,26 +1,25 @@
 import { ListViewport } from '../../ui/ListViewport'
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
 import type { Shared } from '../../lib/appContract'
 import { Check, ChevronRight, GripVertical, ListMusic } from 'lucide-react'
 import { active, duration, trackByline } from '../../../../shared/model'
 import { tileCover } from '../../../../shared/picture'
 import { Icon, Segments } from '../../ui/Controls'
 import { Cover } from '../../ui/Cover'
-import { ClearField } from '../../ui/Inputs'
+import { ClearField, useSearchHint } from '../../ui/Inputs'
 import { Reveal } from '../../ui/Disclosure'
 import { PageTabs } from '../../ui/PageTabs'
 import { QueueNow } from './QueueNow'
 import { choice, recall, remember as record } from '../../ui/browseMemory'
 import { readMarked, rememberQuery, saveMarked, wallKey } from './wallMemory'
-import { useWallIndexPosition } from './useWallIndexPosition'
+import { useWallIndexPosition, useWallIndexViewport } from './useWallIndexPosition'
 import { useWallReorder } from './useWallReorder'
 import { wallDirectory, type WallPath } from './wallLayout'
 
 const suites = ['grid', 'bravais', 'poster', 'radio']
 const layoutArt = ['wallGrid', 'wallBravais', 'wallPoster', 'wallRadio'] as const
 const tabs = ['queue', 'tracks', 'folders']
-const rowHeight = 52
 export function WallChoice({ en, value, change, illustrated }: {
   illustrated?: boolean
   en: boolean
@@ -76,9 +75,14 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
   }
   const queue = !source
   const view = useRef<HTMLDivElement>(null)
+  const viewport = useWallIndexViewport(view)
+  const { compact, rowHeight, gap } = viewport
   const [locate, requestLocate] = useState(0)
   const now = active(s)
   const cn = (zh: string, english: string) => en ? english : zh
+  const input = useRef<HTMLInputElement>(null)
+  const hint = useSearchHint(input, cn('歌名、歌手、专辑或目录','Song, artist, album or folder'),
+    cn('查找索引','Filter index'), cn('搜索','Find'))
   const query = text.normalize('NFKC').trim().toLowerCase()
   const entries = useMemo(() => {
     const terms = query.split(/\s+/)
@@ -105,16 +109,30 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
     }
     return dirs.size ? Array.from(dirs.values()).sort((a,b) => a.label.localeCompare(b.label)).concat(rows) : rows
   }, [queue, s.queue, s.tracks, s.lists, source, query, tab, path, en])
+  // 密度变化时虚拟列表先按旧偏移计算新行，再恢复锚点。期间只额外保留持有键盘焦点的那一行。
+  const [focused, setFocused] = useState<{ key: string; index: number }>()
+  const rangeExtractor = useMemo(() => {
+    if (!focused) return defaultRangeExtractor
+    const pinned = entries[focused.index]?.key === focused.key ? focused.index : entries.findIndex(row => row.key === focused.key)
+    if (pinned < 0) return defaultRangeExtractor
+    return (range: Range) => {
+      const rows = defaultRangeExtractor(range)
+      if (pinned < rows[0]) rows.unshift(pinned)
+      else if (pinned > rows[rows.length - 1]) rows.push(pinned)
+      return rows
+    }
+  }, [entries, focused])
   const virtual = useVirtualizer({
-    count: entries.length, getScrollElement: () => view.current, estimateSize: () => rowHeight, overscan: 4
+    count: entries.length, getScrollElement: () => view.current, estimateSize: () => rowHeight - gap,
+    gap, paddingEnd: gap, overscan: 4, rangeExtractor
   })
   const selected = useMemo(() => new Set(marked), [marked])
   const chosen = useMemo(() => entries.filter(item => selected.has(item.key)).map(item => item.id), [entries,selected])
   useLayoutEffect(() => {
     if (!remember) setSelections(old => old.size ? new Map() : old)
   }, [remember, scope])
-  const { scrolled, moved } = useWallIndexPosition({
-    view, entries, scope, path, tab, query, current: s.current, rowHeight, locate, remember
+  const { scrolled, moved, reveal, holdPosition } = useWallIndexPosition({
+    view, entries, scope, path, tab, query, current: s.current, viewport, locate, remember
   })
   const sortable = tab === 0 && !query
   function move(key: string, anchor: string, after: boolean, version?: number, origin?: number) {
@@ -124,7 +142,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
     }
   }
   const reorder = useWallReorder({
-    view, cancel: cancelReorder, enabled: sortable, entries, version: s.queueView?.version, rowHeight, move
+    view, cancel: cancelReorder, enabled: sortable, entries, version: s.queueView?.version, viewport, holdPosition, move
   })
   function changeFolder(dir: WallPath, label?: string) {
     update({ text, marked: [] })
@@ -134,6 +152,7 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
   }
   const back = cn('返回目录','Back to folders')
   const closeLabel = cn('关闭索引','Close index')
+  const insertLabel = cn('下一首播放','Play next') + ' · ' + chosen.length
   const locateLabel = cn('定位当前曲目', 'Locate current track')
   function changeTab(i: number) {
     if (i === tab) return
@@ -171,17 +190,19 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
           { id: tabs[2], label: cn('目录','Folders'), icon: 'folder' }
         ]}
         current={tabs[tab]} onChange={id => changeTab(tabs.indexOf(id))} />
-      <ClearField searchIcon="search" aria-label={cn('查找索引','Filter index')} value={text}
+      <ClearField ref={input} searchIcon="search" {...hint} value={text}
         change={value => update({ text: value, marked: [] })}
-        placeholder={cn('歌名、歌手、专辑或目录','Song, artist, album or folder')} clearLabel={cn('清空搜索','Clear search')} />
+        clearLabel={cn('清空搜索','Clear search')} />
     </div>
-    <Reveal>{path.length > 0 &&
+    <Reveal className="wall-path-action">{path.length > 0 &&
       <button className="btn wall-parent" aria-label={back} data-tip={back + ' · ' + trail.join(' / ')}
         onClick={() => changeFolder(path.slice(0,-1))}>
         <Icon name="back" /><span>{trail.join(' / ')}</span>
       </button>}</Reveal>
+    {/* 放不下两行和回顶键时改为侧向避让，保证相邻的放置目标都能完整显示。 */}
     <ListViewport en={en} className="wall-entries scroll" ref={view} tabIndex={0} role="group" aria-label={cn('索引条目','Index entries')}
-      onScroll={scrolled}
+      data-return-min-height={rowHeight * 3}
+      onScroll={scrolled} data-compact={compact || undefined}
       onDragStart={e => e.preventDefault()} data-reordering={!!reorder.source}
       data-pointer-focus={reorder.source ? '' : undefined}>
       {!entries.length && <div className="wall-empty"><ListMusic />{cn('暂无匹配条目','No matching entries')}</div>}
@@ -190,10 +211,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
           const { key, folder, label, id } = entries[index]
           const track = s.tracks[id]
           const active = queue && key === s.current
-          return <button className="wall-entry" key={key} data-tip={label} aria-label={label} style={{ top: start, height: size - 2 }}
+          return <button className="wall-entry" key={key} data-tip={label} aria-label={label} style={{ top: start, height: size }}
             data-placement={reorder.landing?.key === key ? reorder.landing.side : undefined}
             data-moving={reorder.source?.key === key || undefined} data-key={key} aria-current={active || undefined}
             aria-pressed={tab > 0 && !folder ? selected.has(key) : undefined} draggable={sortable}
+            onFocus={() => setFocused({ key, index })} onBlur={() => setFocused(undefined)}
             onPointerDown={e => reorder.press(e, index)}
             onKeyDown={e => {
               const delta = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
@@ -204,8 +226,8 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
                 move(key, entries[index + delta].key, delta > 0, s.queueView?.version)
               } else {
                 const next = entries[index + delta].key
-                virtual.scrollToIndex(index + delta, { align: 'auto' })
-                requestAnimationFrame(() => view.current?.querySelector<HTMLButtonElement>('[data-key="'+CSS.escape(next)+'"]')?.focus())
+                reveal(index + delta)
+                requestAnimationFrame(() => view.current?.querySelector<HTMLButtonElement>('[data-key="'+CSS.escape(next)+'"]')?.focus({ preventScroll: true }))
               }
             }}
             onClick={e => {
@@ -239,10 +261,11 @@ export const WallIndex = memo(function WallIndex({ s, send, en, collection, reme
         <span>{reorder.source.label}</span>
       </div>}</Reveal>
     <Reveal className="wall-sort-note">{sortable && <small>{cn('拖动排序，或按 Alt + ↑ / ↓','Drag or use Alt + ↑ / ↓ to reorder')}</small>}</Reveal>
-    <Reveal>{!!chosen.length && <button className="btn primary wall-insert" onClick={() => {
+    <Reveal className="wall-insert-action">{!!chosen.length && <button className="btn primary wall-insert"
+      aria-label={insertLabel} data-tip={insertLabel} onClick={() => {
       send({ type: 'insert', ids: chosen })
       update({ text, marked: [] })
       view.current?.focus()
-    }}><Icon name="playNext" />{cn('下一首播放','Play next')} · {chosen.length}</button>}</Reveal>
+    }}><Icon name="playNext" /><span>{insertLabel}</span></button>}</Reveal>
   </div>
 })

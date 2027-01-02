@@ -708,7 +708,8 @@ try {
     await w.locator('.playpage').waitFor()
     // 长时间拖动可能让紧凑播放器控件进入空闲态。
     await w.mouse.move(120, 36)
-    await click('返回')
+    // 新资料中首曲播放引导确认后，同一个标题栏按钮会标为“返回曲库”。
+    await w.locator('main > header .collapse').and(w.getByRole('button', { name: /^返回(?:曲库)?$/ })).click()
     await w.locator('.library-wrap:not([hidden])').waitFor()
     await click('选歌')
     await wall.waitFor()
