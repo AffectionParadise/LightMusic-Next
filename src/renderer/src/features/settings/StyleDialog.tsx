@@ -24,15 +24,16 @@ import type { ReactElement, ReactNode, RefObject } from 'react'
 import { OptionDialog } from './OptionDialog'
 import { settingControls } from './SettingControls'
 
-// 播放页直接打开参数时，返回目录会同时卸载两个内嵌页面。先挂载前六行（最宽四列），
-// 其余卡片保留网格位置，逐帧补齐按钮，给同一线程上的独占输出消息留出交付时间。
-const cardBatch = 24
+// 返回目录的首批要和卸载预览共用主线程，只挂载前两行（最宽四列）。其余卡片保留位置，
+// 后续帧不再承担卸载工作，逐帧补齐更多按钮，给独占输出消息留出交付时间。
+const firstCards = 8
+const cardBatch = 20
 function StyleCards({ progressive, cards, children }: {
   progressive: boolean
   cards: ReactElement[]
   children: ReactNode
 }) {
-  const [visible, show] = useState(progressive ? cardBatch : Infinity)
+  const [visible, show] = useState(progressive ? firstCards : Infinity)
   const pending = progressive && visible < cards.length
   useEffect(() => {
     if (!pending) return
