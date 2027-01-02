@@ -23,17 +23,26 @@ export function iconHint(label: string) {
 export function useOverflowHint(text: string) {
   return useCallback((label: HTMLElement | null) => {
     if (!label) return
+    // 展宽后立即移除当前节点的 tabindex 会让 Chromium 把焦点交给文档。
+    // 先收起提示，等用户离开再退出 Tab 顺序，期间重新变窄则保留入口。
+    const release = () => {
+      if (!label.hasAttribute('data-tip')) label.removeAttribute('tabindex')
+    }
     const observer = new ResizeObserver(() => {
       if (text && (label.scrollWidth > label.clientWidth + 1 || label.scrollHeight > label.clientHeight + 1)) {
         label.dataset.tip = text
         label.tabIndex = 0
       } else {
         delete label.dataset.tip
-        label.removeAttribute('tabindex')
+        if (label.ownerDocument.activeElement !== label) release()
       }
     })
+    label.addEventListener('blur', release)
     observer.observe(label)
-    return () => observer.disconnect()
+    return () => {
+      label.removeEventListener('blur', release)
+      observer.disconnect()
+    }
   }, [text])
 }
 

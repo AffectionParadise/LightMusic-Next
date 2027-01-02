@@ -25,6 +25,15 @@
   min-width: 0;
   overflow-clip-margin: 4px;
 }
+/* 存储选项的英文标签可能比整列宽，不能让它抬高同一网格中登录按钮的最小宽度。 */
+.settings .source-account {
+  grid-template-columns: minmax(0, 1fr);
+}
+.settings .source-account .login-storage {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .account-filter,
 .login-steps,
 .login-steps li {

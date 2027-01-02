@@ -253,24 +253,21 @@ export function FoliaAiConnection({
       data-pref="foliaAi"
       aria-label={cn('远程 AI 服务', 'Remote AI service')}
     >
-      <button
-        className="folia-ai-heading"
-        aria-label={cn('远程 AI 服务', 'Remote AI service')}
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={expanded ? aiBodyId : undefined}
-        onClick={() => setExpanded((value) => !value)}
-      >
-        <div className="folia-ai-heading-copy">
-          <h3>{cn('远程 AI 服务', 'Remote AI service')}</h3>
-          <p>
-            {cn(
-              '远程服务可能计费。发现模型、测试连接均不保存配置。密钥只保留至应用退出。',
-              'Requests may incur charges. Discover and Test do not save settings. The key expires on exit.'
-            )}
-          </p>
-        </div>
-        <span className={'folia-ai-status ' + connectionState}>
+      <div className="folia-ai-summary">
+        <button
+          className="folia-ai-heading"
+          aria-describedby={fieldId + '-status ' + fieldId + '-notice'}
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={expanded ? aiBodyId : undefined}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          <span className="folia-ai-heading-copy">{cn('远程 AI 服务', 'Remote AI service')}</span>
+          <span className="folia-ai-chevron" aria-hidden="true">
+            {expanded ? '−' : '+'}
+          </span>
+        </button>
+        <span id={fieldId + '-status'} className={'folia-ai-status ' + connectionState}>
           <span className="folia-ai-dot" aria-hidden="true" />
           {connectionState === 'changed' ? cn('未保存', 'Unsaved') : connectionState === 'ready'
             ? cn('已配置', 'Configured')
@@ -278,10 +275,13 @@ export function FoliaAiConnection({
               ? cn('待配置', 'Needs setup')
               : cn('未配置', 'Not configured')}
         </span>
-        <span className="folia-ai-chevron" aria-hidden="true">
-          {expanded ? '−' : '+'}
-        </span>
-      </button>
+        <p id={fieldId + '-notice'}>
+          {cn(
+            '远程服务可能计费。发现模型、测试连接均不保存配置。密钥只保留至应用退出。',
+            'Requests may incur charges. Discover and Test do not save settings. The key expires on exit.'
+          )}
+        </p>
+      </div>
       <Reveal className="folia-ai-reveal">
         {expanded && (
           <div id={aiBodyId} className="folia-ai-body" aria-busy={busy} onChangeCapture={() => {

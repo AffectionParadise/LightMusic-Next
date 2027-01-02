@@ -400,6 +400,10 @@ export function SettingsPanel({
               data-page={tab}
               key={tab}
               ref={page}
+              onFocusCapture={() => {
+                // 从标题栏按 Tab 或从子弹层返回时也已接管页面，旧入口不能在重排后拉回首段。
+                realign.current = undefined
+              }}
               onClickCapture={holdPosition}
               onChangeCapture={holdPosition}
               onPointerDownCapture={interruptJump}

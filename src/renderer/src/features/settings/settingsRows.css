@@ -133,6 +133,26 @@
 }
 /* 说明紧跟标签。卡片较窄时轨道或数值列控件移至下一行。 */
 @container preference (width < 420px) {
+  /* 侧栏展开后内容列反而会变窄。按卡片宽度分配目录行，给英文按钮、路径和说明留位。 */
+  .settings .download-folders {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .settings .download-folders .row {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings .download-folders .setting-info {
+    grid-column: 2;
+    align-self: start;
+  }
+  .settings .download-folders :is(.pill, .folder-path) {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    padding-block: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .pref-card .setting-line {
     column-gap: 6px;
     row-gap: 4px;
@@ -190,16 +210,14 @@
   .pref-card .clear-field:has(> .proxy-address) + button {
     margin-inline-start: auto;
   }
-  .pref-card .folia-ai-heading {
-    flex-wrap: wrap;
+  .pref-card .folia-ai-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .pref-card .folia-ai-heading > div {
-    flex-basis: 100%;
+  .pref-card .folia-ai-status {
+    justify-self: start;
+    max-width: 100%;
+    white-space: normal;
   }
-}
-.pref-card .folia-ai-heading p {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 @container preference (width < 335px) {
   .segment-setting .segments:has(> button:nth-child(4)) {
@@ -211,6 +229,12 @@
   }
 }
 @container preference (width < 245px) {
+  .pref-card.folia-ai-connection {
+    padding-inline: 6px;
+  }
+  .pref-card .folia-ai-limit {
+    grid-template-columns: minmax(0, 1fr);
+  }
   /* 歌词偏移的读数会在 0 和负五位毫秒之间变化，独占一行使拖动时轨道长度保持不变。 */
   .settings .pref-card .choice-studio .setting-line > .slider-row > input.lm-slider {
     flex-basis: 100%;

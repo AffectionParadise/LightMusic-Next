@@ -1,5 +1,6 @@
 import { GuideSettingsLink, LibraryGuideLinks } from './LibraryGuideLinks'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { tileCover } from '../../../../shared/picture'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -46,6 +47,9 @@ export function StartCard({ s, guide, en, open, send }: Props & Pick<Shared,'sen
         : last
           ? cn('正在播放', 'Now playing') + ' · ' + current.title
           : cn('先选一首喜欢的歌', 'Pick a song you like')
+  const titleHint = useOverflowHint(title)
+  const byline = ready ? [track.artist, track.format, duration(track.duration)].filter(Boolean).join(' · ') : ''
+  const bylineHint = useOverflowHint(byline)
   useEffect(() => {
     if (task.busy || root.current?.closest('[inert]')) return
     if (inline && (!task.result || document.activeElement !== document.body)) return
@@ -93,12 +97,8 @@ export function StartCard({ s, guide, en, open, send }: Props & Pick<Shared,'sen
           </b>
         </div>
         <div className="guide-copy" id={description}>
-          <h3 data-tip={title}>{title}</h3>
-          {ready && (
-            <small>
-              {[track.artist, track.format, duration(track.duration)].filter(Boolean).join(' · ')}
-            </small>
-          )}
+          <h3 ref={titleHint}>{title}</h3>
+          {ready && <small ref={bylineHint}>{byline}</small>}
           <p>
             {blank && step > 0 && track
               ? cn(

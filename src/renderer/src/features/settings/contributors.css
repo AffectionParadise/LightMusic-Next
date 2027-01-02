@@ -1,8 +1,9 @@
 .credit-wall, .credit-body { min-width:0; }
-.credit-wall > button {
+.credit-wall > button.pill {
   max-width:100%;
   height:auto;
   min-height:32px;
+  padding-block:6px;
   --disclosure-label-wrap:normal;
 }
 .credit-body { padding-block:12px; }

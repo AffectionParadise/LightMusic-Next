@@ -143,6 +143,10 @@
   overflow: hidden;
   outline: none;
 }
+.score-library .score-stage:has(> .score-message) {
+  overflow-y: auto;
+  scroll-padding-block: 5px;
+}
 .score-tools {
   padding: 12px 18px;
   flex-wrap: wrap;
@@ -185,6 +189,8 @@
   place-items: center;
   gap: 14px;
   text-align: center;
+  overflow-wrap: anywhere;
+  flex: none;
 }
 .score-message svg {
   color: var(--muted);
@@ -467,12 +473,44 @@
   .score-library:not(.reading) .score-stage:has(.score-tools) {
     display: none;
   }
-  .score-library:not(.reading) .score-workspace:has(.score-message) {
+  /* 无版本或加载失败时，筛选与操作共用滚动区，避免筛选栏占满高度后重试按钮被裁掉。 */
+  .score-library:not(.reading) .score-workspace:has(> .score-stage > .score-message) {
     flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 5px;
+  }
+  .score-library:not(.reading) .score-stage:has(> .score-message) {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+  .score-editions:empty {
+    display: none;
   }
   .score-header > img,
   .score-focus {
     display: none;
+  }
+}
+@media (max-height: 440px) {
+  .score-library .score-shelf,
+  .score-library .score-stage {
+    overflow-y: auto;
+  }
+  .score-library .score-editions:not(:empty),
+  .score-stage > :is(.score-layout, .score-info, .score-view) {
+    min-height: min(112px, 100%);
+  }
+  .score-filters {
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .score-library .score-message {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
   }
 }
 @media (forced-colors: active) {

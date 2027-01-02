@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { checkFieldInsets } from '../helpers/browser-ui.mjs'
 import { checkEffectsLayout } from '../helpers/effects-layout.mjs'
+import { checkCompactDialogs } from '../helpers/viewport-dialogs.mjs'
 import { launchDebugApplication } from '../helpers/debug-transport.mjs'
 
 // 传入 --interrupt 可用相同样本验证运动中的过渡。
@@ -228,6 +229,7 @@ async function run(dpi, sizes, dock = false) {
         const { checkToolbars } = await import('../helpers/viewport-toolbars.mjs')
         await checkToolbars({ app, w, nav, frame, label })
         if (zoom === 2) await checkReleaseTable(w, open, label)
+        if (zoom === 2) await checkCompactDialogs({ app, w, win, open, zoom, label, frame })
         continue
       }
       let i = 0,

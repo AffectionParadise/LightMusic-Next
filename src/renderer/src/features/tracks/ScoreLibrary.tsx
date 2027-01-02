@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Controls'
 import { ClearField } from '../../ui/Inputs'
 import { Choice, useDialogFocus } from '../../ui/Popups'
 import { useItemMenu } from '../../ui/useItemMenu'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { instrumentName } from './KugouScore'
 import { type Edition, Reader } from './ScoreReader'
 
@@ -18,6 +19,9 @@ type Props = { track: Track; en: boolean; close: () => void; send: Send; scoreIn
 export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Props) {
   const dialog = useDialogFocus<HTMLElement>('sheets')
   const cn = (a: string, b: string) => (en ? b : a)
+  const byline = [track.artist, cn('曲谱', 'Sheet music'), track.source].filter(Boolean).join(' · ')
+  const titleHint = useOverflowHint(track.title)
+  const bylineHint = useOverflowHint(byline)
   const kg = track.source === 'KG'
   const [instrument, pick] = useState(scoreInstrument)
   const [filter, find] = useState('')
@@ -81,7 +85,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
       focusToggle.current.focus({ preventScroll: true })
     } else if (target === 'list' || target === 'toggle') {
       const origin = last.current?.isConnected ? last.current : rail.current?.querySelector('input')
-      origin?.focus({ preventScroll: true })
+      origin?.focus()
     }
   })
   const back = () => {
@@ -145,10 +149,8 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
           )}
           {track.cover ? <img src={track.cover} alt="" /> : <Icon name="sheetMusic" size={28} />}
           <div className="score-heading">
-            <h2>{track.title}</h2>
-            <small>
-              {[track.artist, cn('曲谱', 'Sheet music'), track.source].filter(Boolean).join(' · ')}
-            </small>
+            <h2 ref={titleHint}>{track.title}</h2>
+            <small ref={bylineHint}>{byline}</small>
           </div>
           {edition && (
             <button
@@ -297,7 +299,11 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
             {failed ? (
               <div className="score-message" role="alert">
                 <p>{cn('曲谱服务暂时不可用', 'Score service unavailable')}</p>
-                <button className="pill" onClick={() => retry(revision + 1)}>
+                <button className="pill" onClick={() => {
+                  // 重试时提示会卸载，先把焦点交给仍在当前弹层内的读谱区。
+                  stage.current?.focus({ preventScroll: true })
+                  retry(revision + 1)
+                }}>
                   {cn('重试', 'Retry')}
                 </button>
               </div>
@@ -326,6 +332,7 @@ export function ScoreLibrary({ track, en, close, send, scoreInstrument = 0 }: Pr
                       pick(0)
                       find('')
                       reset()
+                      pendingFocus.current = 'list'
                     }}
                   >
                     {cn('清除筛选', 'Clear filters')}

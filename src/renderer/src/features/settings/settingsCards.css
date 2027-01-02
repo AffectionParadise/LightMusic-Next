@@ -29,15 +29,16 @@
 :is(.settings .pref-page, .background > .dialog .body) {
   padding-inline-end: 21px;
 }
-:is(.settings .pref-page:not([data-return-short]) > section, .background > .dialog .body:not([data-return-short])) > .pref-card:not(:has(.about-music)) {
-  padding-inline-end: var(--return-inline, 31px);
-}
 .pref-card:has(.about-music) {
   background: transparent;
   backdrop-filter: none;
   padding: 0;
   border: none;
   box-shadow: none;
+}
+/* 关于页只取消卡片装饰，仍要与其他设置共用回顶按钮的行尾占位。 */
+:is(.settings .pref-page:not([data-return-short]) > section, .background > .dialog .body:not([data-return-short])) > .pref-card {
+  padding-inline-end: var(--return-inline, 31px);
 }
 .reading-editor {
   margin-block: 4px 12px;

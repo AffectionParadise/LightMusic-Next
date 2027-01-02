@@ -1,4 +1,5 @@
 import { BusyIcon } from '../../ui/BusyIcon'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
 import { NetEasePanel } from './NetEaseInfo'
@@ -24,6 +25,8 @@ type Props = Pick<Shared, 's' | 'en' | 'set' | 'send' | 'open'> & { time: number
 export function TrackInfo({ s, en, send, set, time, open }: Props) {
   const t = active(s)
   const cn = (zh: string, english: string) => (en ? english : zh)
+  const title = t ? mediaTitle(t.title, en, t.video) : ''
+  const titleHint = useOverflowHint(title)
   if (!t)
     return (
       <EmptyState
@@ -35,7 +38,6 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
     )
   const total = s.duration || t.duration
   const stream = streamFormat(s, s.actualRecording || t, en)
-  const title = mediaTitle(t.title, en, t.video)
   const origin = t.source
   const source = s.embeddedSource || s.actualSource || origin
   const quality = s.actualQuality?.split(' · ') || []
@@ -85,7 +87,7 @@ export function TrackInfo({ s, en, send, set, time, open }: Props) {
           }}
         />
         <div>
-          <h3 data-tip={title}>{title}</h3>
+          <h3 ref={titleHint}>{title}</h3>
           {by && <p className="credit-line">
             <TrackLinks track={t} en={en} navigate={(_, slot) =>
               send({ type: 'trackCredit', id: t.id, session: s.session, slot })} />

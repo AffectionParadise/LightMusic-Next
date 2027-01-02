@@ -289,9 +289,36 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     ].filter((node) => !node.contains(el))
     const parent = behind.find(node => node.matches('.backdrop'))?.querySelector<HTMLElement>('[role="dialog"]')
     for (const item of behind) item.inert = true
-    const remember = (event: FocusEvent) => {
-      if (event.target instanceof HTMLElement && event.target !== el) dialogTriggers.set(el, event.target)
+    // 缩放会改变滚动容器和前面各行的高度，浏览器保留焦点却不会重新定位。
+    // 只在视口重排、键盘定位或子弹层归还焦点时校正，不跟随普通滚动或内容增删。
+    const reveal = () => {
+      const target = document.activeElement
+      if (!(target instanceof HTMLElement) || target === el || !el.contains(target) || target.closest('[inert]')) return
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     }
+    // 矮列表切换回顶占位后还会换行。使用布局后的视口尺寸，不能在 resize 事件里按旧行高定位。
+    let resizedBehind = false
+    const viewport = new ResizeObserver(() => {
+      // 子弹层打开时父层不可操作，等归还焦点后再校正。鼠标关闭不会触发 :focus-visible。
+      resizedBehind = !!el.closest('[inert]')
+      if (!resizedBehind) reveal()
+    })
+    viewport.observe(document.documentElement)
+    let revealFrame = 0
+    const cancelReveal = () => cancelAnimationFrame(revealFrame)
+    const remember = (event: FocusEvent) => {
+      const restorePosition = resizedBehind
+      resizedBehind = false
+      if (!(event.target instanceof HTMLElement) || event.target === el) return
+      dialogTriggers.set(el, event.target)
+      cancelReveal()
+      if (restorePosition || event.target.matches('textarea, :focus-visible')) {
+        revealFrame = requestAnimationFrame(() => {
+          if (event.target === document.activeElement) reveal()
+        })
+      }
+    }
+    el.addEventListener('wheel', cancelReveal, { capture: true, passive: true })
     el.addEventListener('focusin', remember)
     function trap(e: KeyboardEvent) {
       if (e.key !== 'Tab' || el?.closest('[inert]') || document.querySelector('.popup-menu,dialog:modal')) return
@@ -306,6 +333,9 @@ export function useDialogFocus<T extends HTMLElement>(key: string, fallback?: st
     }
     document.addEventListener('keydown', trap)
     return () => {
+      cancelReveal()
+      viewport.disconnect()
+      el.removeEventListener('wheel', cancelReveal, true)
       document.removeEventListener('keydown', trap)
       el.removeEventListener('focusin', remember)
       for (const item of behind) item.inert = false

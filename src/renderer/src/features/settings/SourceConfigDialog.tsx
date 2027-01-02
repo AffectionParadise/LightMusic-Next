@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { LxBatchManager } from './LxBatchManager'
 import type { LxFilter } from './lxLibrary'
 import type { State } from '../../../../shared/model'
@@ -15,19 +15,20 @@ type Props = { s: State; en: boolean }
 
 export function SourceConfigEntry({ s, en }: Props) {
   const [visible, show] = useState(false)
+  const hint = useId()
   return (
     <>
-      <button type="button" className="source-config-entry" aria-haspopup="dialog"
-        aria-label={en ? 'Open source configuration' : '打开音源配置'}
-        aria-expanded={visible} onClick={() => show(true)}>
-        <Icon name="sourceConfig" size={22} />
-        <span>
+      <div className="source-config-card">
+        <button type="button" className="source-config-entry" aria-haspopup="dialog"
+          aria-label={en ? 'Open source configuration' : '打开音源配置'} aria-describedby={hint}
+          aria-expanded={visible} onClick={() => show(true)}>
+          <Icon name="sourceConfig" size={22} />
           <strong dir="auto">{s.lxSource?.enabled ? s.lxSource.name : en ? 'Built-in resolver' : '内置解析'}</strong>
-          <small>{en ? 'Import, verify and manage sources' : '导入、校验与管理音源'}</small>
-        </span>
-        <span>{en ? 'Configure' : '配置'}</span>
-        <Icon name="open" size={16} />
-      </button>
+          <span>{en ? 'Configure' : '配置'}</span>
+          <Icon name="open" size={16} />
+        </button>
+        <small id={hint}>{en ? 'Import, verify and manage sources' : '导入、校验与管理音源'}</small>
+      </div>
       <Layer portal>
         {visible && <SourceConfigDialog s={s} en={en} close={() => show(false)} />}
       </Layer>

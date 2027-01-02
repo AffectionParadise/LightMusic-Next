@@ -2,6 +2,7 @@ import { ListViewport } from '../../ui/ListViewport'
 import type { CommentOperation } from '../../../../shared/sourceAccounts'
 import { useCommentActions } from './CommentActions'
 import { BusyIcon } from '../../ui/BusyIcon'
+import { useOverflowHint } from '../../ui/Tooltip'
 import { Icon } from '../../ui/Controls'
 import { tileCover } from '../../../../shared/picture'
 import { imageAction } from '../../ui/ResourceTools'
@@ -169,6 +170,10 @@ function ThreadList({ track, en, close, commentOptions, onAuthor, embeddedIn }: 
   const dialog = useDialogFocus<HTMLElement>('comments')
   const title = 'kind' in track ? track.name : mediaTitle(track.title, en, track.video)
   const by = 'kind' in track ? track.by : track.artist
+  const byline = [by, sourceName(source), data?.commentSource && sourceName(data.commentSource)]
+    .filter(Boolean).join(' · ')
+  const titleHint = useOverflowHint(title)
+  const bylineHint = useOverflowHint(byline)
   const cover =
     'kind' in track ? (track.image ? 'light://art/tile-' + entityKey(track) : undefined) : track.cover
   useEffect(() => {
@@ -223,12 +228,8 @@ function ThreadList({ track, en, close, commentOptions, onAuthor, embeddedIn }: 
             }}
           />
           <div className="grow">
-            <h2 data-tip={title}>{title}</h2>
-            <p>
-              {[by, sourceName(source), data?.commentSource && sourceName(data.commentSource)]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
+            <h2 ref={titleHint}>{title}</h2>
+            <p ref={bylineHint}>{byline}</p>
           </div>
           {cloud}
           {!embedded && (

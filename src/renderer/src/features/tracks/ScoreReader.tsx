@@ -199,7 +199,10 @@ export function Reader({
       ) : failed ? (
         <div className="score-message" role="alert">
           <p>{cn('暂时无法打开这份曲谱。', 'Unable to open this score.')}</p>
-          <button className="pill" onClick={() => retry(revision + 1)}>
+          <button className="pill" onClick={(event) => {
+            event.currentTarget.closest<HTMLElement>('.score-stage')?.focus({ preventScroll: true })
+            retry(revision + 1)
+          }}>
             {cn('重试', 'Retry')}
           </button>
         </div>
