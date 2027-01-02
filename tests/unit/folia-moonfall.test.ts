@@ -10,6 +10,26 @@ async function engine() {
   return adaptVisualizerStartup(readFileSync(file, 'utf8'), file)
 }
 
+it('月落星阶的渐变只裁掉同侧离屏的面，保留穿越视口和抗锯齿边缘', async () => {
+  const code = await engine()
+  const start = code.indexOf('function faceVisible(')
+  const end = code.indexOf('function drawTread(', start)
+  expect(start).toBeGreaterThan(0)
+  expect(end).toBeGreaterThan(start)
+  const visible = runInNewContext(code.slice(start, end) + 'faceVisible', { W: 100, H: 60, dpr: 2 })
+  const face = (x: number, y: number, width: number, height: number) =>
+    visible([x, y], [x + width, y], [x + width, y + height], [x, y + height])
+  expect(face(-10, -10, 120, 80)).toBe(true)
+  expect(face(-5, 20, 4, 5)).toBe(true)
+  expect(face(101, 20, 6, 5)).toBe(true)
+  expect(face(50, -5, 4, 4)).toBe(true)
+  expect(face(50, 61, 4, 4)).toBe(true)
+  expect(face(-5, 20, 3, 5)).toBe(false)
+  expect(face(102, 20, 5, 5)).toBe(false)
+  expect(face(50, -5, 4, 3)).toBe(false)
+  expect(face(50, 62, 4, 5)).toBe(false)
+})
+
 it('月落星阶用同一像素坐标系绘制斜线，保留原端点覆盖面积并还原变换', async () => {
   const code = await engine()
   const start = code.indexOf('function segment(a, b, w, col)')

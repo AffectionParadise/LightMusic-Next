@@ -199,6 +199,17 @@ function community(code, path) {
 
 export function adaptVisualizerStartup(source, filename) {
   const path = filename.replaceAll('\\', '/')
+  if (path.endsWith('/lizi-629-motionpath/stage.mjs')) {
+    // 客户端把文档底色设为透明。提前撤掉文字后备或重设画布会短暂露出底图，
+    // 等实际绘制时再重建缓冲。同帧多次缩放沿用最后一次测量，初始化失败仍显示原文字后备。
+    const init = 'try { initGL(); } catch (e) { errLog(e); updateFallback(); }'
+    const step = 'if (S.playing) S.t += dt;'
+    let code = once(source, 'var GL_OK = false;', 'var GL_OK = false, lmInit = false, lmResize = false;')
+    code = once(code, init, 'lmInit = true;')
+    code = once(code, 'measure();\\r\\n  resizeGL();', 'measure(); lmResize = GL_OK;')
+    return once(code, step,
+      `if (lmInit) { lmInit = false; ${init} } else if (lmResize) { lmResize = false; resizeGL(); } ${step}`)
+  }
   // 四个 Pixi 样式都在暂停时响应调校、文件和时钟变化。连续消息合并到下一次实际绘制。
   if (/\/(?:sonnet|tempera|lumiere|hanabi)\/create\w+PixiRuntime\.ts$/.test(path)) {
     const queue = JSON.stringify(fileURLToPath(new URL('./pixiPausedFrames.ts', import.meta.url)).replaceAll('\\', '/'))

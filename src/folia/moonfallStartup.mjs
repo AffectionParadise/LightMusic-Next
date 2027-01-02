@@ -44,6 +44,40 @@ function moonfallLayers(code) {
         root.remove();`)
 }
 
+// 台阶的可见范围还包括栏杆、吊坠与光晕，不能整级裁掉。只跳过四角都在同一侧
+// 的面，以及原先就会被线段裁剪剔除的渐变。预留两个物理像素，保留边缘抗锯齿。
+function trimTreadPaint(code) {
+  const draw = 'function drawTread(t) {'
+  let stage = once(code, draw, `function faceVisible(a, b, p, q) {
+        const pad = 2 / dpr, right = W + pad, bottom = H + pad;
+        return !(a[0] < -pad && b[0] < -pad && p[0] < -pad && q[0] < -pad ||
+            a[0] > right && b[0] > right && p[0] > right && q[0] > right ||
+            a[1] < -pad && b[1] < -pad && p[1] < -pad && q[1] < -pad ||
+            a[1] > bottom && b[1] > bottom && p[1] > bottom && q[1] > bottom);
+    }
+    ${draw}`)
+  const top = 'const A = orbit(q, .455, 0, z), B = orbit(q, r, 0, z);'
+  stage = once(stage, top, top + ' const topVisible = faceVisible(a, b, B, A);')
+  // 远处的简化面、近处的玻璃面和波峰使用同一组顶点。
+  function guardFace(depth, vertices, fill, test) {
+    const line = '\n' + '\t'.repeat(depth)
+    const path = 'poly([' + vertices.map(point => line + '\t' + point).join(',') + line + '], ' + fill
+    stage = once(stage, path, 'if (' + test + ') ' + path)
+  }
+  const corners = ['a', 'b', 'B', 'A']
+  guardFace(3, corners, 'color(theme.glass,', 'topVisible')
+  guardFace(3, corners, 'grad(a, b,', 'topVisible')
+  guardFace(2, corners, 'grad(a, b,', 'topVisible')
+  guardFace(2, ['a', 'b', 'R', 'L'], 'grad(a, b,', 'faceVisible(a, b, R, L)')
+  const clip = 'a[0] < -w && b[0] < -w || a[1] < -w && b[1] < -w || a[0] > W + w && b[0] > W + w || a[1] > H + w && b[1] > H + w'
+  stage = once(stage, 'if (' + clip + ') return;', 'if (outsideSegment(a, b, w)) return;')
+  stage = once(stage, 'function grad(a, b, stops) {', `function outsideSegment(a, b, w) { return ${clip}; }
+    function grad(a, b, stops) {`)
+  const edge = 'segment(inner, outer, w * (main ? 2.02 : 1.46), grad(inner, outer,'
+  return once(stage, edge,
+    'const edgeWidth = w * (main ? 2.02 : 1.46); if (!outsideSegment(inner, outer, edgeWidth)) segment(inner, outer, edgeWidth, grad(inner, outer,')
+}
+
 export function moonfall(code) {
   // 只回读单个字形的小蒙版，显示、泛光和天空图层按所选画质保留 GPU 加速。
   const next = once(moonfallLayers(code), 'function canvas(w, h) {', 'function canvas(w, h, read = false) {')
@@ -102,6 +136,7 @@ export function moonfall(code) {
   // 字幕投影的惩罚项和权重均非负。部分得分已不低于最优解，剩余投影不会改变锚点。
   const penalty = '2 * ((center[0] - W / 2) / unit) ** 2);'
   stage = once(stage, penalty, penalty + '\n                if (cost >= best) break;')
+  stage = trimTreadPaint(stage)
   // 光层的线段使用投影后的屏幕坐标。纯色方端线用旋转矩形绘制，随后还原像素缩放。
   // 渐变仍沿原坐标描边。中等线宽按端帽面积差内缩，超过 4 像素时只处理长宽比至少 8 的线。
   const draw = 'stroke(a[0], a[1], b[0], b[1], w, col);'
