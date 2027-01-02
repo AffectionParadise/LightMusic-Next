@@ -240,7 +240,7 @@
   font-weight: 650;
 }
 .cx-songs {
-  max-height: 236px;
+  max-height: min(236px, var(--list-limit, 100dvh));
   overflow: auto;
 }
 .cx-songs > div {
@@ -261,6 +261,19 @@
   overflow: clip;
   overflow-clip-margin: var(--text-clip-margin);
   text-overflow: ellipsis;
+}
+/* 极窄时把卡片两侧的空间还给列表，让最后一行仍能与回顶键并排。 */
+@container (width < 240px) {
+  .cx-body:has(.cx-songs) {
+    padding-inline: 4px;
+  }
+  .cx-songs > div {
+    gap: 3px;
+    padding-inline: 1px;
+  }
+  .cx-songs .pill {
+    padding-inline: 5px;
+  }
 }
 .cx-monitor {
   margin: 12px 0 4px;

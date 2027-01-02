@@ -149,7 +149,8 @@ function Browser({ track, en, tool, close, send, commentOptions }: Props) {
             ))}
           </select>
         </div>
-        <ListViewport en={en} className="body" key={source}>
+        {/* 常规布局需要一条带封面的 MV、结束提示和回顶留位，分别为 91、64 和 60 像素。 */}
+        <ListViewport en={en} className="body" data-return-min-height={91 + 64 + 60} key={source}>
           {loading ? (
             <p role="status"><BusyIcon />{cn('正在加载…', 'Loading…')}</p>
           ) : failed ? (

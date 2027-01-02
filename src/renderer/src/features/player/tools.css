@@ -80,3 +80,33 @@
 .tool-footer {
   min-height: 34px;
 }
+/* 留住最后一条 MV 的标题和操作，避免结束提示独占整个滚动区。 */
+.song-tools .body[data-return-short] .tool-row {
+  padding: 4px 8px;
+  gap: 8px;
+}
+.song-tools .body[data-return-short] .tool-row img {
+  width: 40px;
+  height: 50px;
+}
+.song-tools .body[data-return-short] .list-end {
+  min-height: 28px;
+  padding: 2px 0;
+  gap: 6px;
+}
+.song-tools .body[data-return-short] .list-end::before,
+.song-tools .body[data-return-short] .list-end::after {
+  display: none;
+}
+/* 矮窗仍需容纳一行视频和回顶键。保留错误提示的位置，避免请求结束后列表跳动。 */
+@media (max-height: 400px) {
+  .dialog.song-tools:not(.score-library) {
+    height: calc(100dvh - 16px);
+    max-height: none;
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .song-tools .tool-footer {
+    min-height: 20px;
+  }
+}

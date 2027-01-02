@@ -10,6 +10,7 @@ import { iconHint } from '../../ui/Tooltip'
 import { Icon, PlaybackToggleIcon } from '../../ui/Controls'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMotion } from '../../lib/useMotion'
+import { bindFeedList, revealFeed, usePodcastShelf } from './usePodcastShelf'
 import { useArtworkMotion } from '../../lib/entityMotion'
 import {
   ArrowDownUp,
@@ -31,10 +32,6 @@ import { active, timestamp } from '../../../../shared/model'
 import { MediaDialog, MediaEmpty, MediaIntro, MediaSearch, useMediaTask } from './MediaDialog'
 import { MediaLandscape } from './MediaLandscape'
 import { EmptyState } from '../../ui/EmptyState'
-
-function revealFeed(element: HTMLDivElement | null) {
-  element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-}
 
 function Cover({ id }: { id: string }) {
   return (
@@ -64,6 +61,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
   }, [feedKey])
   useRecord('detail', 'podcasts.selected', view?.selected ? viewId(view.selected) : '', !!view?.selected)
   const task = useMediaTask(en, view?.busy)
+  const focus = usePodcastShelf(task.busy)
   function editAddress(value: string) {
     edit(value)
     task.clear()
@@ -72,6 +70,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
   const episodesMenu = useItemMenu()
   function openFeed(id: string, el: HTMLElement) {
     if (id !== view?.selected) covers.capture(el.querySelector<HTMLElement>('.hub-cover'))
+    focus.pending.current = feeds.findIndex(feed => feed.id === id)
     void load(id)
   }
   const browser = useRef<HTMLDivElement>(null)
@@ -136,6 +135,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
       confirm: cn('取消订阅', 'Unsubscribe')
     })
     if (answer === 'confirm') {
+      focus.pending.current = feeds.findIndex(item => item.id === feed.id)
       void task.run(
         { type: 'podcast', action: 'remove', id: feed.id },
         cn('正在移除…', 'Removing…'),
@@ -186,6 +186,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
             en={en}
             onSubmit={(e) => {
               e.preventDefault()
+              focus.pending.current = 'selected'
               void load(address.trim(), true)
             }}
           >
@@ -195,6 +196,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                 <Rss aria-hidden="true" />
                 <input
                   id="podcast-address"
+                  ref={focus.address}
                   value={address}
                   type="url"
                   maxLength={2000}
@@ -251,9 +253,9 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
       )}
       {tab === 0 && !!view.feeds.length && (
         <div className="podcast-split">
-          <div className="podcast-shelf">
+          <div className="podcast-shelf" ref={focus.shelf}>
             <MediaSearch en={en} label={cn('搜索订阅', 'Find shows')} value={filter} edit={setFilter} />
-            <ListViewport en={en} className="podcast-feeds scroll">
+            <ListViewport en={en} className="podcast-feeds scroll" ref={bindFeedList}>
               {!feeds.length && (
                 <EmptyState
                   compact

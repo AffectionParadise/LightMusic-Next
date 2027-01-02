@@ -64,3 +64,21 @@ it('停顿后重新滚动不叠加上一轮未跨行的位移', () => {
   scroll(12)
   expect(el.scrollTop).toBe(44)
 })
+
+it('窄窗横排只改变横向位置，保留细小增量并在末尾立即换向', () => {
+  const el = {
+    scrollLeft: 0, scrollTop: 12, scrollWidth: 440, clientWidth: 220,
+    scrollTo({ left, top }: ScrollToOptions) {
+      this.scrollTop = top ?? this.scrollTop
+      this.scrollLeft = Math.min(220, Math.max(0, Math.round(left ?? 0)))
+    }
+  }
+  const move = forwardedWheel(el as HTMLElement, 'left')
+  for (let i = 0; i < 32; i++) move(0.2)
+  expect(el.scrollLeft).toBe(6)
+  move(500)
+  expect(el.scrollLeft).toBe(220)
+  move(-21)
+  expect(el.scrollLeft).toBe(199)
+  expect(el.scrollTop).toBe(12)
+})

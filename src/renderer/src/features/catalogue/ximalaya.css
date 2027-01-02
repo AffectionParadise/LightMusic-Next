@@ -70,9 +70,10 @@
   font-weight: 650;
 }
 .xm-live ol {
+  container-type: inline-size;
   position: relative;
   overflow: auto;
-  max-height: 200px;
+  max-height: min(200px, var(--list-limit, 100dvh));
   list-style: none;
   margin: 0;
   padding: 0;
@@ -129,6 +130,27 @@
   }
   .xm-live time {
     font-size: 11px;
+  }
+}
+
+/* 嵌套停靠会占用一部分可读宽度，按节目单实际内容宽度换行。 */
+@container (max-width: 340px) {
+  .xm-live li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    padding: 5px 4px;
+  }
+  .xm-live li > :is(time, span) {
+    flex: 1 0 100%;
+  }
+  .xm-live li small {
+    flex: 1;
+    min-width: 0;
+    text-align: start;
+  }
+  .xm-live li small:empty {
+    display: none;
   }
 }
 

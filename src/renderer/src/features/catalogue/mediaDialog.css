@@ -255,6 +255,11 @@
   }
   .podcast-shelf > .hub-input {
     max-width: 34%;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .podcast-shelf > .hub-input > svg {
+    display: none;
   }
   .podcast-feeds {
     display: flex;
@@ -264,7 +269,16 @@
   }
   .podcast-feed {
     flex: none;
-    max-width: 210px;
+    max-width: min(210px, 100%);
     margin: 0;
+  }
+  @media (max-height: 340px) {
+    .podcast-shelf {
+      padding-block: 4px;
+    }
+    .podcast-split .hub-browser {
+      gap: 6px;
+      padding-top: 4px;
+    }
   }
 }

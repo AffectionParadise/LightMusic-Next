@@ -79,6 +79,11 @@
   margin: 0;
 }
 
+/* 展开记录时让内层滚动区连同回顶键完整落在目录可见范围内。 */
+.kg-history {
+  max-height: min(10em, var(--list-limit, 100dvh));
+}
+
 .kg-history > div {
   display: flex;
   flex-wrap: wrap;

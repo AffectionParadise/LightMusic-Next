@@ -99,6 +99,14 @@
   margin-inline: -10px;
   padding: 0 10px 14px;
 }
+/* 窄窗的订阅栏占用一整行，单集区不能比承载它的可见窗口更高。 */
+.podcast-split .hub-tracks {
+  flex-basis: min(98px, 100%);
+  overscroll-behavior-y: auto;
+}
+.podcast-split .hub-browser {
+  overscroll-behavior-y: contain;
+}
 .hub-entry {
   min-height: 64px;
   padding: 13px 4px;
@@ -181,6 +189,10 @@
   border-radius: var(--row-radius);
   margin-bottom: 4px;
   padding-right: 4px;
+}
+/* 定位和键盘焦点要把整行操作带到回顶键上方，不改变每行的实际高度。 */
+.podcast-feeds[data-return-space]:not([data-return-short]) .podcast-feed {
+  scroll-margin-block-end: var(--return-space);
 }
 .podcast-feed > button:first-child {
   flex: 1;

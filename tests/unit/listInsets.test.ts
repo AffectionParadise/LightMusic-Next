@@ -17,6 +17,19 @@ const place = (el: HTMLElement, parent: HTMLElement | null = null) => returnPlac
 beforeEach(() => { vi.stubGlobal('getComputedStyle', (el: HTMLElement) => el.style) })
 afterEach(() => { vi.unstubAllGlobals() })
 
+it('带结束提示的列表在整行放不下时并排留位，不改变普通列表和独立停靠', () => {
+  const el = viewport(320, 172)
+  expect(listInsets(el).short).toBe(false)
+  el.dataset.returnMinHeight = '215'
+  expect(listInsets(el)).toMatchObject({ short: true, space: 0 })
+  Object.assign(el, { clientHeight: 215 })
+  expect(listInsets(el)).toMatchObject({ short: false, space: 60 })
+  el.style.scrollPaddingTop = '1px'
+  expect(listInsets(el).short).toBe(true)
+  el.dataset.returnDock = 'header'
+  expect(listInsets(el).short).toBe(false)
+})
+
 it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界的间距', () => {
   const el = viewport(300, 240)
   el.style.scrollPaddingTop = el.style.scrollPaddingBottom = '6px'

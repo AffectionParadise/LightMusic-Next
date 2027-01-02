@@ -9,7 +9,9 @@ export function listInsets(el: HTMLElement) {
   const dock = parseFloat(style.scrollPaddingBottom) || 0
   const height = el.clientHeight - top - dock
   // 矮列表放不下按钮和一整行时在行尾留位，不缩小按钮，也不把末行滚出可见区。
-  const short = !el.dataset.returnDock && height < 108 && el.clientWidth >= 132
+  // 有大封面和结束提示的列表用常规排版的最小高度，避免按压缩后的行高反复切换。
+  const minHeight = Math.max(108, Number(el.dataset.returnMinHeight) || 0)
+  const short = !el.dataset.returnDock && height < minHeight && el.clientWidth >= 132
   const space = short || el.dataset.returnDock ? 0 : 60
   const paddingEnd = parseFloat(style.paddingInlineEnd) || 0
   return { top, height, dock, size, short, space, paddingEnd, bottom: dock + space, overflow: style.overflowY, gap: parseFloat(style.rowGap) || 0 }

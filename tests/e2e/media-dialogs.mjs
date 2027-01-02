@@ -292,6 +292,7 @@ try {
     await address.fill('https://radio.test/' + i)
     await button('订阅').click()
     await panel.getByLabel('查找单集').waitFor()
+    await panel.locator('.podcast-feed [aria-pressed=true]:focus').waitFor()
   }
   await shot('episodes')
   assert.equal(await panel.getByText(/32:10.*MP3/).count(), 5)
@@ -344,6 +345,7 @@ try {
   await panel.locator('[data-tip*="取消订阅 · 一间录音室"]').click()
   await w.locator('dialog[open] [data-answer="confirm"]').click()
   await panel.getByText('选择播客查看单集').waitFor()
+  await panel.locator('.podcast-feed [aria-pressed]:focus').waitFor()
   assert.equal((await state()).tracks[episodeId].duration, 12)
   await button('下载设置').click()
   await panel.getByRole('checkbox').click()
