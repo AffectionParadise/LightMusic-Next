@@ -10,12 +10,12 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-function setup() {
+function setup(input = () => new PassThrough()) {
   vi.useFakeTimers()
   const child = () => Object.assign(new EventEmitter(), {
     stdout: new PassThrough(),
     stderr: new PassThrough(),
-    stdin: new PassThrough(),
+    stdin: input(),
     kill: vi.fn()
   })
   const children: ReturnType<typeof child>[] = []
@@ -164,6 +164,81 @@ it.each([1, 3])('交接时等待已提交的 %i 个采样块排空，再静音�
   expect(children).toHaveLength(1)
   expect(fallback).not.toHaveBeenCalled()
   output.stop()
+})
+
+// 用真实可写流阻塞首块，让 Node 同时持有多个异步写入，复现主线程恢复后一批 PCM 同时到达。
+function burst(count: number, { lowLatency = false, exclusive = true } = {}) {
+  const writes: number[] = []
+  const finish: (() => void)[] = []
+  const stub = setup(() => new PassThrough({
+    transform(bytes, _encoding, done) {
+      writes.push(bytes[0])
+      if (bytes[0]) finish.push(() => done())
+      else done()
+    }
+  }))
+  const { output, device, children } = stub
+  const send = (value: number, session = 7) =>
+    output.push(session, 48000, 96000, 'S24LE', exclusive, Buffer.alloc(4096, value), device, 8, lowLatency)
+  send(1)
+  const proc = children[0]
+  proc.stdout.write(caps + '96000\n')
+  for (let i = 1; i <= count; i++) send(i)
+  return {
+    ...stub, send, proc, writes,
+    drain() {
+      while (finish.length) finish.shift()!()
+    }
+  }
+}
+
+it('低延迟独占与共享输出沿用直接写入，不改变原本的排队策略', () => {
+  for (const route of [{ exclusive: false }, { lowLatency: true }]) {
+    const { output, proc, writes, drain } = burst(6, route)
+    expect(proc.stdin.writableLength).toBe(6 * 4096)
+    drain()
+    expect(writes).toEqual([0, 1, 2, 3, 4, 5, 6])
+    output.stop()
+  }
+})
+
+it('独占输出同时到达六块时，切歌前只提交三块，旧写入回调不能跨会话追加数据', () => {
+  const { output, send, drain, writes, proc, report, children } = burst(6)
+  expect(output.holdExclusive(7, 8)).toBe(true)
+  expect(proc.stdin.writableLength).toBe(3 * 4096)
+  send(7, 7)
+  send(8, 8)
+  expect(report).toHaveBeenCalledTimes(1)
+  drain()
+  expect(writes).toEqual([0, 1, 2, 3])
+  send(8, 8)
+  send(9, 8)
+  drain()
+  expect(writes).toEqual([0, 1, 2, 3, 0, 9])
+  expect(output.handoff).toEqual({ status: 'ready', queued: 12288, cancelledBytes: 12288 })
+  expect(children).toHaveLength(1)
+  output.stop()
+})
+
+it('连续播放时暂存的独占采样按原次序全部送达，超过一批待提交量仍拒绝交接', () => {
+  const { output, drain, writes, proc } = burst(10)
+  expect(output.holdExclusive(7, 8)).toBe(false)
+  expect(output.handoff?.status).toBe('busy')
+  drain()
+  expect(writes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  expect(proc.stdin.writableLength).toBe(0)
+  output.stop()
+})
+
+it('独占输出停止或达到原背压上限时丢弃待写旧块，迟到回调不能再提交', () => {
+  for (const count of [6, 48]) {
+    const { output, proc, drain, writes, fallback } = burst(count)
+    if (count === 6) output.stop()
+    expect(proc.kill).toHaveBeenCalledOnce()
+    expect(fallback).toHaveBeenCalledTimes(count === 6 ? 0 : 1)
+    drain()
+    expect(writes).not.toContain(4)
+  }
 })
 
 it('大量积压拒绝交接，少量写入不排空也不能靠新令牌续期', () => {

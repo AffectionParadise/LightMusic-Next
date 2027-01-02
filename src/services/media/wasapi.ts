@@ -84,11 +84,14 @@ function candidates(rate: number, depth: string, priority: typeof listeningOptio
   return requested()
 }
 
+const pcmBytes = 4096
+const handoffBlocks = 3
+
 export class Output {
   openings = 0
   readonly reopens: OutputReopen[] = []
   // 只记最近一次交接的队列大小和结果，避免把设备标识带入诊断。
-  handoff?: { queued: number; status: 'waiting' | 'ready' | 'busy' | OutputReopen['reason'] }
+  handoff?: { queued: number; cancelledBytes?: number; status: 'waiting' | 'ready' | 'busy' | OutputReopen['reason'] }
   private lastSession?: number
   private stoppedBy: OutputReopen['reason'] = 'playback'
   private proc?: ReturnType<typeof sinkProcess>
@@ -97,6 +100,7 @@ export class Output {
   private recoveredSession?: number
   private sharedRegistryReady = false
   private pendingSession?: number
+  private deferredWrites?: Uint8Array[]
   private identity = ''
   private watchdog?: ReturnType<typeof setTimeout>
   private releasing?: ReturnType<typeof sinkProcess>
@@ -111,12 +115,15 @@ export class Output {
     if (!proc || !this.ready || this.lastSession !== previous || this.pendingSession !== undefined ||
         next !== previous + 1 || !proc.stdin.writable) return false
     const queued = proc.stdin.writableLength
-    // 允许已经提交的少量异步写入自然完成。主动挂起、背压或超过三个采样块都沿用原来的重开路径。
-    if (proc.stdin.writableCorked || proc.stdin.writableNeedDrain || queued > 3 * 4096) {
+    const pending = this.deferredWrites?.length ?? 0
+    // 管道内仍最多排空三块。尚未写入的下一批可以在切歌时作废，更长的积压或真实背压仍重开。
+    if (proc.stdin.writableCorked || proc.stdin.writableNeedDrain ||
+        queued > handoffBlocks * pcmBytes || pending > handoffBlocks) {
       this.handoff = { queued, status: 'busy' }
       return false
     }
-    this.handoff = { queued, status: 'waiting' }
+    this.deferredWrites = undefined
+    this.handoff = { queued, status: 'waiting', ...(pending && { cancelledBytes: pending * pcmBytes }) }
     this.pendingSession = next
     // 正常时每 512 个采样帧就有一块。切歌中止或音频图销毁后不可一直占用设备。
     this.watchdog = setTimeout(() => {
@@ -131,6 +138,7 @@ export class Output {
     if (this.handoff?.status === 'waiting') this.handoff.status = reason
     this.ready = ''
     this.pendingSession = undefined
+    this.deferredWrites = undefined
     this.proc = undefined
     this.identity = ''
     if (proc) {
@@ -168,7 +176,7 @@ export class Output {
     lowLatency: boolean,
     priority: typeof listeningOptions.outputPriority = 'rate'
   ) {
-    if (bytes.byteLength !== 4096 || !sampleRates.includes(input) ||
+    if (bytes.byteLength !== pcmBytes || !sampleRates.includes(input) ||
         ((this.proc || this.afterRelease) && this.lastSession !== undefined && session < this.lastSession)) return
     // 优先级只决定下一次协商的顺序，不应中断当前端点或影响无缝交接。
     const identity = [input, rate, depth, exclusive, device, quality, lowLatency].join('/')
@@ -183,7 +191,7 @@ export class Output {
         this.lastSession = session
         if (this.handoff) this.handoff.status = 'ready'
         // 等待输出确认期间播放器仍暂停。首块可能含前一首的尾部，只补静音，不能当新曲送出。
-        this.proc.stdin.write(Buffer.alloc(4096))
+        this.proc.stdin.write(Buffer.alloc(pcmBytes))
         this.report(this.ready)
         return
       }
@@ -282,15 +290,15 @@ export class Output {
     if (!this.ready) {
       // 写入系统管道的静音已不计入 writableLength。只给每次格式协商预填两块，
       // 避免冷启动期间的静音排到首段音乐前，导致设备已就绪却迟迟听不到声音。
-      if (this.primedBlocks < 2 && this.proc?.stdin.writable && this.proc.stdin.writableLength < 8192) {
+      if (this.primedBlocks < 2 && this.proc?.stdin.writable && this.proc.stdin.writableLength < 2 * pcmBytes) {
         this.primedBlocks++
-        this.proc.stdin.write(Buffer.alloc(4096))
+        this.proc.stdin.write(Buffer.alloc(pcmBytes))
       }
       return
     }
     const child = this.proc
     if (!child || !child.stdin.writable) return
-    if (child.stdin.writableLength > input * 4) {
+    if (child.stdin.writableLength + (this.deferredWrites?.length ?? 0) * pcmBytes > input * 4) {
       this.stop('backpressure')
       // 主进程繁忙时一批迟到的采样可能同时到达。丢弃已失去时效的队列，先暂停媒体时钟。
       // 下一块仍由当前设置和令牌重新确认端点，同一会话再次堵塞才走原回退流程。
@@ -300,6 +308,27 @@ export class Output {
       } else this.fallback()
       return
     }
-    child.stdin.write(bytes)
+    if (exclusive && !lowLatency) this.writeExclusive(child, bytes)
+    else child.stdin.write(bytes)
+  }
+  // 主进程被抢占后多块 PCM 可能在一次事件循环内到达。只有即将写满交接预算时才安装完成回调，
+  // 平时仍直接写入。旧歌未提交的块归本次写入所有，不能在同一管道接管新歌后再冲入端点。
+  private writeExclusive(child: ReturnType<typeof sinkProcess>, bytes: Uint8Array) {
+    if (this.deferredWrites) {
+      this.deferredWrites.push(bytes)
+      return
+    }
+    if (child.stdin.writableLength < (handoffBlocks - 1) * pcmBytes) {
+      child.stdin.write(bytes)
+      return
+    }
+    const waiting: Uint8Array[] = []
+    this.deferredWrites = waiting
+    child.stdin.write(bytes, error => {
+      if (this.deferredWrites !== waiting) return
+      this.deferredWrites = undefined
+      if (error || child !== this.proc || !child.stdin.writable) return
+      for (const block of waiting) this.writeExclusive(child, block)
+    })
   }
 }
