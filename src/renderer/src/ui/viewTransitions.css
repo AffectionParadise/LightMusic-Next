@@ -57,13 +57,6 @@
   .toolbar .pill {
     padding: 0 10px;
   }
-  .track {
-    grid-template-columns: 28px minmax(95px, 1.5fr) 1fr 30px var(--timing-width, 44px);
-    gap: 8px;
-  }
-  .track > :nth-child(4) {
-    display: none;
-  }
   footer {
     padding-inline: 15px;
     gap: 5px;

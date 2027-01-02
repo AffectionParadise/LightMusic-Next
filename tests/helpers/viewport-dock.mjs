@@ -57,6 +57,31 @@ function rowProblems(row) {
   return issues
 }
 
+// 预览和实际列表分别布局。交换列后要在真实行中检查歌手菜单，隐藏列也不能在窄屏重新占位。
+async function checkMusicColumns(w, row, frame, label) {
+  // 方向键选择曲目后，工具栏显示的是选区操作。
+  await w.locator('.music-selection-group button:has([data-icon="clearSelection"])').click()
+  const layout = w.getByRole('button', { name: /^(列表布局|Table layout)$/ })
+  for (const [first, second] of [
+    ['album', 'artist'], ['artist', 'hidden'], ['hidden', 'album'], ['hidden', 'hidden'], ['artist', 'album']
+  ]) {
+    await layout.click()
+    const form = w.locator('form:has(.music-layout-preview)')
+    await form.getByRole('combobox').nth(0).selectOption(first)
+    await form.getByRole('combobox').nth(1).selectOption(second)
+    await form.locator('.music-end .primary').click()
+    await form.waitFor({ state: 'detached' })
+    await row.focus()
+    await frame()
+    const step = [label, first, second].join(' ')
+    const fields = await row.evaluate(el => [...el.querySelectorAll(':scope > .track-by, :scope > .track-record')].map(field =>
+      !field.getClientRects().length ? 'hidden' : field.querySelector('.more-credits') ? 'artist' : 'album'
+    ))
+    assert.deepEqual(fields, [first, second], step)
+    assert.deepEqual(await row.evaluate(rowProblems), [], step)
+  }
+}
+
 export async function checkDock(w, nav, frame, count, label, resize) {
   const page = w.locator('.library > .content:not([hidden])')
   const find = process.platform === 'darwin' ? 'Meta+f' : 'Control+f'
@@ -105,14 +130,14 @@ export async function checkDock(w, nav, frame, count, label, resize) {
   }
   // 沿用视口样本的导航顺序。歌单位于内置导航下方，需滚动侧栏。
   const lists = [
-    [nav.nth(0), '.track[data-row]', 'data-row'],
+    [nav.nth(0), '.track[data-row]', 'data-row', true],
     [nav.nth(1), '.track[data-row]', 'data-row'],
     [nav.nth(2), '.hist-row', 'data-line'],
     [nav.nth(3), '.queue-entry', 'data-index'],
     [nav.nth(4), '.dl-slot', 'data-index'],
     [w.locator('aside .playlist-nav[aria-label="Playlist · 日落"]'), '.track[data-row]', 'data-row']
   ]
-  for (const [entry, selector, attr] of lists) {
+  for (const [entry, selector, attr, local] of lists) {
     await visit(entry)
     const queue = selector === '.queue-entry'
     const jobs = selector === '.dl-slot'
@@ -129,6 +154,7 @@ export async function checkDock(w, nav, frame, count, label, resize) {
       assert.ok(await target.evaluate((el, queue) =>
         queue ? el.hasAttribute('data-focus') : el === document.activeElement, queue
       ), [label, selector, key].join(' '))
+      if (resize && local && key === 'ArrowDown') await checkMusicColumns(w, target, frame, label)
       if (key === 'ArrowDown' && queue) {
         const artists = target.locator('.more-credits')
         await artists.click()

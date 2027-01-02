@@ -1,5 +1,6 @@
 @import './trackColumns.css';
 
+/* 列布局取决于列表宽度。专辑列也能显示多位歌手，保留链接网格和曲库的隐藏列设置。 */
 @container track-list (max-width:930px) {
   .track-line.track {
     grid-template-columns: 32px minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) var(--action-width) var(
@@ -8,9 +9,6 @@
       );
     column-gap: 8px;
     padding-inline: 6px;
-  }
-  .track-line.track > :nth-child(4) {
-    display: block;
   }
   .track-line .trackTitle {
     gap: 8px;
@@ -139,9 +137,6 @@
   }
   .track-line.track.item > :is(.track-record, .track-credits:not(.artists)) {
     grid-column: 3;
-  }
-  .track-line.track.item > :is(.track-record:not(.credit-line), .track-credits:not(.artists)) {
-    display: block;
   }
   .track-line.track.item .track-credits .credit {
     padding-block: 0;
