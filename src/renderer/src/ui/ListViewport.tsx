@@ -84,9 +84,10 @@ export function ListViewport<T extends Tag = 'div'>({
     }
     function measure() {
       const bounds = listInsets(list)
-      const { height, size, tail, overflow, gap } = bounds
+      const { height, size, overflow, gap } = bounds
       const covered = bounds.dock > 0 ? returnOverlap(list) : 0
       const placement = returnPlacement(list, parent, bounds, covered)
+      const { tail } = placement
       // 窗口变窄后滚动权可能换层，不能把仅负责裁切的对话框当作接力滚动区。
       list.toggleAttribute('data-list-nested', !!parent && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。

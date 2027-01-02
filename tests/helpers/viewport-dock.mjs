@@ -206,6 +206,23 @@ export async function checkDock(w, nav, frame, count, label, resize) {
   await check(input)
   await w.locator('.wall-locate').click()
   await check(w.locator('#cover-choice-0[data-cursor=true]'))
+  // 矮窗口的索引可临时覆盖播放栏，直接核对回顶键的四边和命中，不能只看中心。
+  await w.locator('.wall-index-toggle').click()
+  const index = w.locator('.wall-entries')
+  await index.locator('.wall-entry').first().waitFor()
+  await index.evaluate(async el => {
+    await Promise.allSettled(el.closest('.wall-drawer').getAnimations().map(animation => animation.finished))
+    el.scrollTop = el.scrollHeight
+  })
+  const indexBack = w.locator('.wall-entries + .list-return .back-to-top')
+  await indexBack.waitFor()
+  await frame()
+  await checkReturnGeometry(index, label + ' 封面索引')
+  await indexBack.click()
+  await indexBack.waitFor({ state: 'detached' })
+  assert.ok(await index.evaluate(el => !el.scrollTop && el === document.activeElement), label)
+  await w.keyboard.press('Escape')
+  await index.waitFor({ state: 'hidden' })
   await w.locator('header .collapse').click()
   await nav.first().waitFor()
   console.log('Checked dock, sidebar, list navigation, menu return and cover grid', label)

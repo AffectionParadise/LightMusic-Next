@@ -24,7 +24,7 @@ export function readAccountOffsets(list: HTMLElement): Offsets {
   return { session, results, page: list.scrollTop }
 }
 
-export function restoreAccountOffsets(list: HTMLElement, mark: Offsets) {
+export function restoreAccountOffsets(list: HTMLElement, mark: Offsets, onAlign?: (top: number) => void) {
   const inner = sessionOf(list)
   if (!list.classList.contains('account-viewport')) {
     if (inner) inner.scrollTop = mark.session
@@ -44,6 +44,7 @@ export function restoreAccountOffsets(list: HTMLElement, mark: Offsets) {
     if (list.scrollTop !== placed) return
     list.scrollTop += anchor.getBoundingClientRect().top - list.getBoundingClientRect().top + offset
     placed = list.scrollTop
+    onAlign?.(placed)
   }
   align()
   let frame = 0

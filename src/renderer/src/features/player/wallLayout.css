@@ -446,7 +446,12 @@ main:has(.wall-drawer:not([inert]),.cover-browser[data-fold="0"]) .song-card-bou
   [data-suite="bravais"] .browse-text { padding: 0 5px 5px; }
 }
 @media (max-height: 500px) {
-  .wall-scrim, .wall-drawer { grid-area: 1 / 1 / 3 / 2; }
+  /* 封面墙本身可以滚出视口。索引按窗口定位，至少给标题、搜索、末行和回顶键留出空间。 */
+  .cover-browser:has(> .wall-drawer) { z-index: 5; }
+  .wall-scrim, .wall-drawer {
+    position: fixed;
+    inset-block: var(--header-height) min(var(--dock-inset), max(6px, 100dvh - var(--header-height) - 222px));
+  }
   .cover-browser:has(.wall-drawer:not([inert])) .wall-tools { interactivity: inert; }
 }
 @container wall-index (width < 340px) {

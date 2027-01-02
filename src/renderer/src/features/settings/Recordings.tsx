@@ -278,11 +278,12 @@ function MonitorDialog({ close, ...props }: View & { close: () => void }) {
       >
         <header>
           <h3>{title}</h3>
+          <span className="list-return-slot" aria-hidden />
           <button aria-label={en ? 'Close' : '关闭'} onClick={close}>
             <Icon name="close" size={19} />
           </button>
         </header>
-        <ListViewport en={en} className="body">
+        <ListViewport en={en} className="body" returnDock="toolbar">
           <RecordingPanel {...props} expanded />
         </ListViewport>
       </section>

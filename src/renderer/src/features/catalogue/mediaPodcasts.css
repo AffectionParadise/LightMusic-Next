@@ -122,6 +122,23 @@
   overflow: clip;
   overflow-clip-margin: var(--text-clip-margin);
 }
+/* 矮窗的回顶键已停靠在行尾。末集的双行标题、摘要和下载按钮要同时可见。 */
+.podcast-split .hub-tracks[data-return-short] {
+  padding-bottom: 4px;
+}
+.podcast-split .hub-tracks[data-return-short] .hub-entry {
+  padding-block: 5px;
+}
+.podcast-split .hub-tracks[data-return-short] .hub-copy > b {
+  line-height: 1.25;
+}
+.podcast-split .hub-tracks[data-return-short] .hub-copy > p {
+  margin-top: 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .hub-entry .hub-action {
   background: none;
   color: var(--accent);

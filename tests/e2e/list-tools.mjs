@@ -74,7 +74,8 @@ const tasks = {
   async filter() {
     await click('筛选音乐')
     await resize(810, 572, 1.25)
-    await check('.music-panel-filter .music-body')
+    // 键盘定位的滚动内边距不能叠加在末行和回顶键之间。
+    await check('.music-panel-filter .music-body', { endGap: 4 })
   },
   async smart() {
     await w.evaluate(() => localStorage.setItem('lightmusic.smart-playlists.v1', JSON.stringify(
@@ -90,7 +91,7 @@ const tasks = {
       assert.ok(Math.abs(gap - 18) <= 1, selector + ' 规则编辑区右边距 ' + gap)
     }
     await resize(970, 545, 1.2)
-    await check('.smart-library')
+    await check('.smart-library', { endGap: 4 })
     await w.locator('.smart-library').evaluate(el => { el.scrollTop = 130 })
     await check('.smart-edit', { keyboard: true })
     await checkEdit('.smart-edit')
@@ -115,7 +116,7 @@ const tasks = {
     await w.locator('.local-music').waitFor()
     await click('查看明细')
     await resize(884, 616, 1.25)
-    await check('.music-panel-issues .music-body')
+    await check('.music-panel-issues .music-body', { endGap: 4 })
   },
   async care() {
     await click('曲库维护')
@@ -126,7 +127,7 @@ const tasks = {
     await click('播放历史')
     await w.locator('.hist-inspect').first().click()
     await resize(876, 582, 1.75)
-    await check('.hist-detail')
+    await check('.hist-detail', { endGap: 4 })
   },
   async lyrics() {
     await open('settings:lyrics')
@@ -204,6 +205,12 @@ const tasks = {
     await w.locator('[data-recording=runtime] .dev-toolbar button').click()
     await resize(820, 570, 1.75)
     await check('.dev-overlay .body')
+    // 原地反向时，外层回顶按钮退场不能把输入送入经过它下方的日志列表。
+    await resize(760, 510, 1.5)
+    const inner = w.locator('.dev-overlay .dev-lines')
+    const before = await inner.evaluate(el => el.scrollTop)
+    await check('.dev-overlay .body', { keyboard: true })
+    assert.equal(await inner.evaluate(el => el.scrollTop), before)
     await w.keyboard.press('Escape')
     await w.locator('.dev-overlay').waitFor({ state: 'detached' })
   },
@@ -219,6 +226,10 @@ const tasks = {
     await w.locator('.viper-nav .segments button').nth(7).click()
     await settle('.device-bindings')
     await check('.device-bindings')
+    // 缩窗让外层也有回顶键。内层键盘回顶和归还焦点期间，外层滚动位置必须不变。
+    await resize(900, 610, 1.25)
+    await w.locator('.studio-body[data-return-space]').waitFor()
+    await check('.device-bindings', { keyboard: true })
   },
   async impulse() {
     await open('effects')

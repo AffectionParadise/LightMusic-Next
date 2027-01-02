@@ -28,7 +28,8 @@
   grid-column: 1 / -1;
   pointer-events: none;
 }
-[data-return-space]:not([data-return-dock], [data-return-short]) :focus-visible {
+/* 仅让内容控件避开浮动键。内层回顶键和归还焦点的滚动区已独立定位，不能把外层再推走一格。 */
+[data-return-space]:not([data-return-dock], [data-return-short]) :focus-visible:not(:where([data-list-viewport], .list-return *)) {
   scroll-margin-bottom: var(--return-space);
 }
 .list-return {

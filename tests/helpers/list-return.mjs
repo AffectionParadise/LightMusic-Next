@@ -59,7 +59,7 @@ export function listChecks(w, win, shots) {
     }, [width, height, zoom])
     await frame()
   }
-  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size = 40 } = {}) {
+  async function check(selector, { keyboard = false, focus, shot, en = false, last, scope = w, compact = false, size = 40, endGap } = {}) {
     const list = scope.locator(selector)
     const button = scope.locator(selector + ' + .list-return .back-to-top')
     await list.waitFor()
@@ -110,6 +110,10 @@ export function listChecks(w, win, shots) {
     }
     assert.equal(await button.getAttribute('aria-label'), en ? 'Back to top' : '回到顶部')
     const metrics = await checkReturnGeometry(list, selector, last, size)
+    if (endGap !== undefined) {
+      const gap = metrics.rect[1] - metrics.bottom
+      assert.ok(Math.abs(gap - endGap) <= 1, selector + ' 末行与回顶键的间距 ' + gap)
+    }
     if (shot && shots) {
       const png = await win.evaluate(async b => (await b.webContents.capturePage()).toPNG().toString('base64'))
       writeFileSync(join(shots, shot + '.png'), Buffer.from(png, 'base64'))

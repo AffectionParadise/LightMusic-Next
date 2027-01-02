@@ -325,7 +325,8 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   {reverse ? cn('倒序', 'Reversed') : cn('原始顺序', 'Feed order')}
                 </button>
               </div>
-              <ListViewport en={en} className="hub-tracks scroll" key={JSON.stringify([selected.id, query, reverse])}>
+              <ListViewport en={en} className="hub-tracks scroll" data-return-min-height={96 + 52}
+                key={JSON.stringify([selected.id, query, reverse])}>
                 {!episodes.length && (
                   <MediaEmpty icon={SearchX} title={cn('没有匹配的单集', 'No matching episodes')} />
                 )}
@@ -333,6 +334,12 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                   const local = s.tracks[item.localId]
                   const downloaded = local && !local.missing
                   const duration = downloaded && local.duration > 0 ? local.duration : item.duration
+                  const metadata = [
+                    item.published,
+                    duration && timestamp(duration),
+                    item.format,
+                    downloaded && cn('已下载', 'Downloaded')
+                  ].filter(Boolean).join(' · ')
                   const playing = current === item.localId && s.playing
                   const play = playing ? cn('暂停', 'Pause') : cn('播放', 'Play')
                   const retry = view.failed === item.id
@@ -360,16 +367,7 @@ export function PodcastPanel({ en, s, open, send }: Shared) {
                       ))}
                       <div className="hub-copy">
                         <b data-tip={item.title}>{item.title}</b>
-                        <p>
-                          {[
-                            item.published,
-                            duration && timestamp(duration),
-                            item.format,
-                            downloaded && cn('已下载', 'Downloaded')
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
+                        <p data-tip={metadata}>{metadata}</p>
                       </div>
                       {downloaded ? (
                         <button

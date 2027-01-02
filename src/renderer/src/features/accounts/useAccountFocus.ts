@@ -35,6 +35,7 @@ export function useAccountFocus(
   }, [route, section, short])
   // 切换滚动容器时旧元素可能已失去溢出，须在滚动时记住位置。
   const resume = useRef<ReturnType<typeof readAccountOffsets>>(undefined)
+  const alignedTop = useRef<number>(undefined)
   const bindView = useCallback((node: HTMLDivElement) => {
     view.current = node
     const panel = node.closest('.account-content')
@@ -44,22 +45,34 @@ export function useAccountFocus(
       // 窗口变高时，浏览器可能在断点通知前先压缩滚动范围并派发 scroll。
       if (combined !== media.matches) return
       const target = event.target
-      if (target === node || (!combined && target instanceof HTMLElement && target.matches('.account-session-scroll')))
-        resume.current = readAccountOffsets(node)
+      if (target !== node && (combined || !(target instanceof HTMLElement) || !target.matches('.account-session-scroll'))) return
+      // 合并后标题栏还会换行，校正触发的滚动不能把中间帧的位置记回分栏。用户滚动后立即接管。
+      if (combined && alignedTop.current === node.scrollTop) return
+      alignedTop.current = undefined
+      resume.current = readAccountOffsets(node)
     }
     panel?.addEventListener('scroll', remember, true)
     return () => {
       panel?.removeEventListener('scroll', remember, true)
+      alignedTop.current = undefined
       view.current = null
     }
   }, [])
   useLayoutEffect(() => {
     const node = view.current
     if (!node) return
-    const cancel = resume.current && restoreAccountOffsets(node, resume.current)
+    const cancel = resume.current && restoreAccountOffsets(node, resume.current, top => {
+      alignedTop.current = top
+    })
     const active = document.activeElement
-    if (active instanceof HTMLElement && node.contains(active))
+    // 回顶后焦点在滚动区本身。换成统一滚动时，定位旧容器会把已恢复的另一栏拉回起点。
+    // 只有容器焦点跟随滚动权，实际操作中的按钮和输入框仍按原位置显示。
+    if (active instanceof HTMLElement && active.matches('.account-stack, .account-session-scroll, .account-results') &&
+      (node.contains(active) || active.contains(node))) {
+      node.focus({ preventScroll: true })
+    } else if (active instanceof HTMLElement && node.contains(active)) {
       active.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    }
     return cancel
   }, [short])
   const heading = useRef<HTMLDivElement>(null)

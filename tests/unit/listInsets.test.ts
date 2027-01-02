@@ -23,7 +23,8 @@ it('带结束提示的列表在整行放不下时并排留位，不改变普通�
   el.dataset.returnMinHeight = '215'
   expect(listInsets(el)).toMatchObject({ short: true, space: 0 })
   Object.assign(el, { clientHeight: 215 })
-  expect(listInsets(el)).toMatchObject({ short: false, space: 52, tail: 52 })
+  expect(listInsets(el)).toMatchObject({ short: false, space: 52 })
+  expect(place(el).tail).toBe(52)
   el.style.scrollPaddingTop = '1px'
   expect(listInsets(el).short).toBe(true)
   el.dataset.returnDock = 'header'
@@ -72,22 +73,33 @@ it('标题中的回顶不挤压单列菜单或换行标签，矮窗口也不重�
 it('工具栏回顶在低高度也不占用行尾、底部和键盘定位空间', () => {
   const el = viewport(190, 63, 'toolbar')
   el.style.scrollPaddingBottom = '9px'
-  expect(listInsets(el)).toMatchObject({ short: false, space: 0, tail: 0, bottom: 9 })
-  expect(place(el)).toMatchObject({ inline: 0, reserve: 0, clearance: 0 })
+  expect(listInsets(el)).toMatchObject({ short: false, space: 0, bottom: 9 })
+  expect(place(el)).toMatchObject({ inline: 0, reserve: 0, clearance: 0, tail: 0 })
+})
+
+it('表单键盘定位间距不重复占位，底栏只扣除实际遮挡的部分', () => {
+  const el = viewport(310, 244)
+  Object.assign(el.style, { paddingBottom: '18px', scrollPaddingBottom: '16px' })
+  expect(place(el).tail).toBe(34)
+  expect(returnPlacement(el, null, listInsets(el), 8).tail).toBe(42)
+  expect(returnPlacement(el, null, listInsets(el), 18).tail).toBe(52)
+  expect(place(el).tail).toBe(34)
 })
 
 it('末行复用底部内边距和实际行间距，但不借用播放栏占位', () => {
   const el = viewport(310, 244)
   Object.assign(el.style, { paddingBottom: '16px', rowGap: '6px' })
-  expect(listInsets(el).tail).toBe(36)
+  expect(place(el).tail).toBe(36)
   Object.assign(el.style, { display: 'flex', flexDirection: 'column' })
-  expect(listInsets(el).tail).toBe(30)
+  expect(place(el).tail).toBe(30)
   Object.assign(el.style, { display: 'grid', paddingBottom: '104px', scrollPaddingBottom: '90px' })
-  expect(listInsets(el)).toMatchObject({ bottom: 142, tail: 32 })
+  expect(listInsets(el).bottom).toBe(142)
+  const tail = () => returnPlacement(el, null, listInsets(el), 90).tail
+  expect(tail()).toBe(32)
   el.style.paddingBottom = '141px'
-  expect(listInsets(el).tail).toBe(1)
+  expect(tail()).toBe(1)
   el.style.paddingBottom = '142px'
-  expect(listInsets(el).tail).toBe(0)
+  expect(tail()).toBe(0)
 })
 
 it('外置停靠和极矮视口仍有独立空间', () => {

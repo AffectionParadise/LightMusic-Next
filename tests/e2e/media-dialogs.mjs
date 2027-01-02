@@ -1,5 +1,6 @@
 import { clickGlyph } from '../helpers/icon-target.mjs'
 import { checkHomeLayout } from '../helpers/home-connection-layout.mjs'
+import { listChecks } from '../helpers/list-return.mjs'
 import { _electron as electron } from 'playwright'
 import { mkdtempDisposableSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -340,6 +341,28 @@ try {
   }
   await shot('episodes')
   assert.equal(await panel.getByText(/32:10.*MP3/).count(), 5)
+  // 两行标题、日期和下载按钮要能同时出现在最后一行，回顶时外层不能跟着移动。
+  const originalSize = await win.evaluate(b => [...b.getContentSize(), b.webContents.getZoomFactor()])
+  const lists = listChecks(w, win)
+  await lists.resize(690, 490, 2)
+  const episodes = '.podcast-split .hub-tracks'
+  const episodeList = w.locator(episodes)
+  await episodeList.scrollIntoViewIfNeeded()
+  await episodeList.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await w.locator(episodes + ' + .list-return .back-to-top').waitFor()
+  await lists.frame()
+  assert.ok(await episodeList.evaluate(el => {
+    const list = el.getBoundingClientRect()
+    const row = el.querySelector('.hub-entry:last-child')
+    const button = row.querySelector('button')
+    const rect = button.getBoundingClientRect()
+    return row.querySelector('b').getBoundingClientRect().top >= list.top - 1 &&
+      row.querySelector('p').getBoundingClientRect().bottom <= list.bottom + 1 &&
+      rect.top >= list.top - 1 && rect.bottom <= list.bottom + 1 &&
+      button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  }), '末集标题或下载按钮被裁切')
+  await lists.check(episodes, { keyboard: true })
+  await lists.resize(...originalSize)
   await panel.getByLabel('搜索订阅').fill('录音')
   assert.equal(await panel.locator('.podcast-feed').count(), 1)
   await w.emulateMedia({ reducedMotion: 'no-preference' })

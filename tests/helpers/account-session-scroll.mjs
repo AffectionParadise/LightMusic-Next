@@ -99,6 +99,16 @@ export async function checkAccountScroll({ w, errors, resize, frame, check }) {
   await verify(results, 210)
   await check(inner, { keyboard: true, en: true })
   await verify(results, 210)
+  // 同时改尺寸和缩放时可能短暂经过合并布局。标题换行的中间位置不能写回分栏。
+  await resize(806, 1300, 1.75)
+  await resize(690, 1446, 2)
+  await verify(results, 210)
+  // 会话回顶后立即切到统一滚动区，再分栏。容器焦点随滚动权交接，结果列表不应回到首行。
+  await resize(806, 1300, 2)
+  await w.locator(outer + ':focus').waitFor()
+  await resize(690, 1446, 2)
+  await w.locator(results + '.scroll:focus').waitFor()
+  await verify(results, 210)
   await position(inner, 90)
   await choose('QQ')
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false')

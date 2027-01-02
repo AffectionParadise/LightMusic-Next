@@ -14,13 +14,10 @@ export function listInsets(el: HTMLElement) {
   const minHeight = Math.max(108, Number(el.dataset.returnMinHeight) || 0)
   const short = !el.dataset.returnDock && height < minHeight && el.clientWidth >= 132
   const space = short || el.dataset.returnDock ? 0 : size + edgeGap + focusGap
-  // 末行只补齐按钮和焦点环所需的净高度。播放栏占用的内边距不能复用。
-  const padding = Math.max(0, (parseFloat(style.paddingBottom) || 0) - dock)
+  const padding = parseFloat(style.paddingBottom) || 0
   const spaced = style.display === 'grid' || (style.display === 'flex' && style.flexDirection === 'column')
   const gap = spaced ? parseFloat(style.rowGap) || 0 : 0
-  // 行距随伪元素一起生成。差额小于行距时仍需保留它，否则最后几像素会被焦点环覆盖。
-  const tail = padding < space ? Math.max(1, space - padding - gap) : 0
-  return { top, height, dock, size, short, space, tail, gap, bottom: dock + space, overflow: style.overflowY }
+  return { top, height, dock, size, short, space, padding, gap, bottom: dock + space, overflow: style.overflowY }
 }
 
 // 滚动定位留白可能包含卡片内边距。只有真正覆盖按钮的底栏和引导卡片才是可见边界。
@@ -46,7 +43,7 @@ export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bou
   const outer = parent && listInsets(parent)
   const limit = outer && (outer.overflow === 'auto' || outer.overflow === 'scroll') ? Math.max(0, outer.height) : null
   // 标题已经包含按钮，列表和外层滚动区都无需为它让位。
-  if (dock === 'header' || dock === 'toolbar') return { reserve: 0, limit, inset: 0, inline: 0, clearance: 0 }
+  if (dock === 'header' || dock === 'toolbar') return { reserve: 0, limit, inset: 0, inline: 0, clearance: 0, tail: 0 }
   const reserve = dock === 'side' ? sideSpace : space
   const right = Math.max(0, el.offsetWidth - el.clientLeft - el.clientWidth)
   const bottom = Math.max(0, el.offsetHeight - el.clientTop - el.clientHeight)
@@ -62,7 +59,11 @@ export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bou
     }
   }
   const clearance = bottom + covered + edgeGap
+  // 键盘定位也会用到 scroll-padding。只扣除播放栏等实际遮住的内边距，否则表单会多出一段空白。
+  const available = Math.max(0, bounds.padding - covered)
+  // 行距随伪元素一起生成，差额小于行距时仍要保留它。
+  const tail = available < space ? Math.max(1, space - available - bounds.gap) : 0
   // 只有无法同时放下按钮和一整行的短列表需要侧向避让。
   const inline = short ? Math.max(0, inset + size + focusGap - right) : 0
-  return { reserve, limit, inset, inline, clearance }
+  return { reserve, limit, inset, inline, clearance, tail }
 }

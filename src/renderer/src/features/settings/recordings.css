@@ -301,10 +301,13 @@
   max-height: 90vh;
 }
 .dev-overlay header {
-  justify-content: space-between;
   padding: 0 0 10px;
   margin-bottom: 5px;
   border-bottom: 1px solid var(--line);
+}
+.dev-overlay header h3 {
+  min-width: 0;
+  margin-inline-end: auto;
 }
 .dev-overlay .dev-lines {
   max-height: 46vh;
