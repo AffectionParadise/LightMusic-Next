@@ -1,6 +1,6 @@
 # 歌词格式补充与多轨同步实测
 
-[最新定位与加载复测](#intel-mac-定位与内嵌场景复测) · [查看 Intel Mac 与多轨全量复测](#intel-mac-五组动效与多轨复测) · [多轨边界与花火首帧](#多轨边界与花火首帧复测) · [上轮 24 组文件交叉复测](#新增格式与-57-组动效交叉复测)
+[最新换词与回跳复测](#intel-mac-换词与回跳复测) · [定位与加载复测](#intel-mac-定位与内嵌场景复测) · [查看 Intel Mac 与多轨全量复测](#intel-mac-五组动效与多轨复测) · [多轨边界与花火首帧](#多轨边界与花火首帧复测) · [上轮 24 组文件交叉复测](#新增格式与-57-组动效交叉复测)
 
 ## 如何使用
 
@@ -105,6 +105,164 @@ node tests/e2e/lyric-companions.mjs
 - [逐例回读](data/lyric-formats-fixed.md)新增 6 组。手动选择 165/165、同名查找 178/178、无后缀识别 84/84、标签 23/23 通过。各列复用样本。字幕语料 349 份中，295 份默认参数通过，3 份指定帧率、48 份补时长、3 份倒推起点后通过。另有 5 份广播字幕通过正文检查。
 - [完整播放器](../../tests/e2e/lyric-companions.mjs)分别实测 LRC、TTML、JSON 主词配 Lyricsfile 译文和 SXF 罗马音及字符时间假名、带注音续音的 ASS、FIA、WebVTT。六组在播放页和桌面歌词均达到上文 2.5 秒与 4.5 秒的独立进度，暂停、前跳、回退与恢复播放通过。
 - 另核对 AMLL 局部读音未截断整句，SVL 在两行之间往返和区间终点正确，aeneas 逐词时间在第 2、4 秒的高亮为 25%、75%。本节记录最初的 Windows 验证。跨平台结果见下方交叉复测。
+
+## Intel Mac 换词与回跳复测
+
+2027 年 1 月 1 日至 2 日（北京时间），在 macOS 15 和 26 的 Intel 执行机上，完整播放器分别通过 **57 组原动效 × 28 份歌词**。町景回跳时主字和罗马音、假名的进度一致，sonnet 与 rings 未再出现换稿超时。两代系统的 lizi-559 均在原时限内就绪，切入耗时仍有明显波动。两代 Intel 的 WebGL2 都由 SwiftShader 绘制，硬件加速尚未通过验证。
+
+### 第十五轮 Intel 全量复测
+
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/3b3237ffbd6d73efb67caa444d29fd7a5a2f2751) · [两代 Intel 作业](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53156747782) · [逐组记录与图形探测](data/lyric-companions-20270101-r3.json)
+
+针对第十四轮 tempera 恢复播放超时，给[软件播放](../../src/renderer/src/features/lyrics/Folia.tsx)使用与町景等全屏动效相同的每秒 15 帧上限。原上限是每秒 24 帧。更低的用户设置仍有效，硬件播放、壁纸、预览和制作工具不受这项调整影响。此轮在每代 Intel 上固定分为 14、14、14、15 组。每一批都启动完整播放器，按顺序切换批内所有动效。统计范围为每代 57 组，批次之间会重启播放器。
+
+[macOS 26 Intel 原第三批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53156747782/job/164607954109)在准备 WebGL2 时达到 35 分钟的作业上限，未启动播放器。GitHub 将原流程标为已取消。另在[独立执行机补测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53161637198)这 14 组，按原下标 28 至 41 计入下表。[提交差异](https://github.com/AffectionParadise/LightMusic-Next/compare/3b3237ffbd6d73efb67caa444d29fd7a5a2f2751...df378fbc7f8b24cdca87ca637aaf176e7fb74c9d)只有工作流的批次选择，播放器、样本、断言和时限一致。原作业不计入动效成绩或硬件探测。
+
+| 环境 | 通过的原动效 | 文件组合 | 可见 WebGL2 | 基准采样 | 长句 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| macOS 15 Intel，SwiftShader | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+| macOS 26 Intel，SwiftShader | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+
+- [macOS 15 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53156747782/job/164607954144)的町景在 12 和 471 毫秒内读到 4.5 秒和 2.5 秒的目标字序与分轨进度。[第三批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53156747782/job/164607954159)的 lizi-559 在 10,528 毫秒后就绪，其中写入页面到子文档脚本启动用了 8,379 毫秒，脚本启动至就绪用了 1,762 毫秒。
+- [macOS 26 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53156747782/job/164607954235)的町景在 500 和 339 毫秒内读到 4.5 秒和 2.5 秒的目标字序与分轨进度。[第三批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53161637198/job/164623305648)的 lizi-559 在 5,891 毫秒后就绪，其中写入页面到子文档脚本启动用了 2,888 毫秒，脚本启动至就绪用了 2,684 毫秒。
+- 两代系统的普通页和桌面歌词检查都通过。逐文件最慢的成功定位分别为 1,578、1,335 毫秒，均未超过 2 秒。两端 tempera 和町景均完成恢复播放，重点五组的每一份文件都通过两处定位。
+
+### 第十四轮全量结果
+
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/f0233c8a4c5aac3bb9d1477868e1348c9c0f6358) · [完整播放器作业](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440) · [逐组记录与硬件探测](data/lyric-companions-20270101-r3.json)
+
+每个环境使用同一份自建静音 WAV 和 28 份本地歌词。每组动效另测 7 次基准采样、长句换行和回跳。文件按奇偶次序交替从 2.5 秒或 4.5 秒开始，同一位置换稿后直接读取新内容。原词、译文、罗马音和假名按各文件实际包含的轨道核验。两个位置都通过才计一个文件组合，每个环境共 1,596 个组合、3,192 个文件定位点。17 组使用原动效可见画布的 WebGL2 绘制确认。
+
+| 环境 | 通过的原动效 | 文件组合 | 可见 WebGL2 | 基准采样 | 长句 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows 本机，D3D11 | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+| [Windows 托管，SwiftShader](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631637) | 33/57 | 971/1596 | 15/17 | 272/399 | 37/57 |
+| [macOS 26 ARM64，虚拟 Metal](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631638) | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+| [Linux X11，SwiftShader](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631655) | 56/57 | 1568/1596 | 17/17 | 394/399 | 56/57 |
+| [Linux Wayland，SwiftShader](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631418) | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+| macOS 15 Intel，SwiftShader | 56/57 | 1568/1596 | 17/17 | 397/399 | 56/57 |
+| macOS 26 Intel，SwiftShader | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+
+- 首次基准采样仍限 6.5 秒，后续每次限 2 秒，暂停前后音频读数各须偏差小于 20 毫秒，恢复时的绘制时钟最多超出前后音频读数区间 120 毫秒。设置生效后就绪时限仍为町景 21.5 秒、其他动效 16.5 秒。
+- [macOS 15 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631654)唯一的失败是 tempera 恢复播放耗时 2,480 毫秒。最慢一读耗时 1,061 毫秒，其中进入文档前 1,057 毫秒，文档内 2 毫秒。读到时内容匹配。未进入该动效的 28 份文件测试。
+- [Linux X11](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631655)的文闪在定位 6.5 秒时用了 2,211 毫秒。进入文档前等待 2,208 毫秒，文档内用时 1 毫秒，读到时匹配。这次没执行文闪的 28 份文件。同轮 tune 首次定位曾短暂未找到副轨，在原时限内恢复。
+- Windows 本机 D3D11 与另建的合并副本 SwiftShader 均通过 57 组、1,596 个组合和 17 组可见 WebGL2 绘制。两轮暂停读数最大偏差均为 0 毫秒，恢复时最大偏差均为 36 毫秒。合并副本使用 24 个逻辑处理器，不能代替四核托管机。
+- [Windows 托管机](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631637)有 7 组在读取音频、布局或副轨时超时。lizi-559 收到切换请求后 5,108 毫秒就绪，但恢复播放耗时 2,280 毫秒。lizi-629 恢复时单次采样耗时 31,185 毫秒，超过 24 秒样本长度。其后 17 组全部在首次 2.5 秒音频定位处超时。这轮没有记录失败时是否更换会话。该作业的逐组计时注释在 4,096 字符处截断，数据文件只保留可完整解析的计时条目，动效结果和逐文件统计来自另外两组完整摘要。
+
+### 重播与追加验证
+
+[补测提交](https://github.com/AffectionParadise/LightMusic-Next/commit/aab5c93941bb0782b451fa16cfdf02b3be9913aa) · [Windows 与 X11 补测](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53155837625)
+
+单独把静音样本定位到 23.8 秒并恢复。播放到头后会话由 1 变为 2。向会话 1 发送定位到 2.5 秒的命令，音频仍停在约 1.10 秒。向会话 2 发送同一命令，音频到达 2.5 秒。播放器在[定位入口](../../src/main/playback/sessionTransport.ts)拒绝过期会话，避免前一首歌的命令改变当前时间。
+
+[新的取样逻辑](../../tests/helpers/folia-companion-sample.mjs)保留失败组和截止时间。只有在上一组失败、下一组尚未开始，且核实当前歌曲、暂停状态、时长和基准歌词一致时，才允许用重播后的新会话继续。组内不会换会话或补记通过。
+
+保持第十四轮的播放器代码，Linux X11 连续复测 57 组。四核 Windows 改为四个独立进程分批验证，不能与连续跑完 57 组直接比较。
+
+| 环境 | 通过的原动效 | 文件组合 | 可见 WebGL2 | 基准采样 | 长句 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Windows x64，SwiftShader | 48/57 | 1417/1596 | 15/17 | 386/399 | 51/57 |
+| [Linux X11，SwiftShader](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53155837625/job/164605110604) | 57/57 | 1596/1596 | 17/17 | 399/399 | 57/57 |
+
+- X11 包括文闪在内全部通过。Windows 第一批通过。[第二批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53155837625/job/164605110579)的 cappella、lizi-001、002、010、031、067 超时。该批另有一次普通页与桌面歌词联合检查在 `locator.evaluate` 等待 10 秒后超时，单列为失败。
+- [第三批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53155837625/job/164605110545)的 lizi-559 用 2,769 毫秒就绪，恢复时读取音频和布局超时，耗时 19,422 毫秒。lizi-621 的 WebVTT、ElevenLabs 和 forced 超时。[第四批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53155837625/job/164605110554)的zichao恢复时音频前读用时 3,949 毫秒。
+- lizi-010 和 lizi-559 超时后都检测到会话变更，后续组继续采样。Windows 合计 6 组未进入文件循环，另有 3 组的 11 个文件组合超时。没有把两轮结果拼成一次通过。
+
+### 同为 75% 的两个字
+
+[舞台字幕](../../src/folia/CompanionCaptions.jsx)随同一个时钟回调写入主字下标和字内进度，并更新各副轨的实际显示样式。[播放器读取](../../tests/e2e/folia-companions.mjs)同时观察字序、字内百分比和分轨进度。这样能分清整帧仍在原位置与某条副轨未推进。[回归用例](../../tests/unit/folia-companion-sample.test.ts)覆盖两个字进度相同的回跳。
+
+| TTML-complete | 主字下标 | 字内进度 | 罗马音进度 | 假名进度 |
+| --- | ---: | ---: | --- | --- |
+| 4.5 秒 | 1 | 75% | 100%、75% | 100%、83.33% |
+| 2.5 秒 | 0 | 75% | 75%、0% | 100%、16.67% |
+
+第十四轮两端的町景、sonnet、rings、lizi-552、lizi-559 都通过了 28 份文件。[macOS 15 Intel](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631654)的町景两次取样分别用时 16 和 727 毫秒，[macOS 26 Intel](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631565)分别用时 594 和 751 毫秒，均匹配上表。单独观察 75% 会漏掉主字下标变化，也不能用主字百分比替代罗马音、假名各自的时间轴。
+
+### 软件绘制的切换开销
+
+- **町景**在最多四个逻辑处理器的软件环境缩减场景离屏像素量。第十四轮又为这类设备关闭场景四重采样，将阴影纹理上限设为 512 像素。保留后期抗锯齿、用户原本更低的设置和外层字幕。上一帧实际等待过栅栏且耗时至少 100 毫秒时，[调度器](../../src/folia/retireContext.ts)给时钟和字幕留出至多 100 毫秒，再交付下一张场景画面。雾笺与镜台等采用同一队列的动效也保留这个间隔。首帧与单纯长时间暂停不触发额外等待，字幕保持原有布局和时钟。
+- **sonnet、tempera、文闪和 rings** 的[换稿适配](../../src/folia/pixiSong.mjs)区分同曲换词与换歌。暂停换稿复用同主题的片尾和边框，sonnet 保留图标，tempera 还要检查封面配色。文闪内嵌了一份独立的蛋彩引擎，第十二轮起也共用这一判断。rings 复用 52Hz 画布，清除旧字形和波纹时间，重新读取词稿。相同行号、同一位置换稿和清空歌词分别有[用例](../../tests/unit/folia-pixi-song.test.ts)。
+- **lizi-552 → lizi-559** 的[内嵌桥接](../../third-party/folia/lizi-adapter.mjs)在已有尺寸时直接挂载，零尺寸继续等布局。收到首稿并真实绘制后才发就绪通知。软件绘制离开子文档时释放 Three 资源，不额外同步强制丢失上下文。最多四个逻辑处理器的软件设备按距离调节[烟雨江南河岸细节](../../third-party/folia/lizi-river.mjs)，近景恢复全部方块，公路首次绘制与窗口缩放使用同一倍率。硬件播放和逐帧导出不采用这套软件预算。
+
+下表单位为毫秒，从请求切换至目标可见，包含偏好交接时间。† 表示已就绪但随后有采样超时。最后一列是 lizi-559 从写入 srcdoc 到子文档脚本启动的时间。每行只有一次切换，各轮使用的执行机不同。
+
+| 轮次 | Intel macOS | 町景 | sonnet | rings | lizi-552 | lizi-559 | 公路写入 → 子文档启动 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 15 | 4938† | 1092 | 1428 | 3970 | 13032 | 280 |
+| 10 | 26 | 2887 | 547 | 2520 | 7529 | 未就绪 | 未记录 |
+| 11 | 15 | 2927 | 719 | 1593 | 5998 | 8445 | 5643 |
+| 11 | 26 | 2848 | 246 | 1495 | 6485 | 10481 | 8561 |
+| 12 | 15 | 5397† | 1458 | 1271 | 4885 | 12177 | 10479 |
+| 12 | 26 | 6421† | 891 | 1450 | 9895 | 10704 | 8889 |
+| 13 | 15 | 5995† | 1370 | 1642 | 5902 | 10991 | 9126 |
+| 13 | 26 | 9816† | 1613 | 1975 | 6652 | 8007 | 5490 |
+| 14 | 15 | 4877 | 256 | 1560 | 7671 | 5915 | 4611 |
+| 14 | 26 | 5907 | 1165 | 1486 | 4987 | 1893 | 347 |
+| 15 | 15 | 6456 | 1277 | 1529 | 6630 | 10528 | 8379 |
+| 15 | 26 | 4886 | 919 | 884 | 3501 | 5891 | 2888 |
+
+lizi-559 在两代系统上从第十三轮的 10,991、8,007 毫秒变为第十四轮的 5,915、1,893 毫秒，第十五轮又升至 10,528、5,891 毫秒。第十五轮 macOS 15 上，从发起卸载到移除旧页面只用了 1 毫秒，写入 srcdoc 用了 2 毫秒，其后到新文档脚本启动仍等了 8,377 毫秒。现有计时可把这段等待与公路脚本执行、着色器编译分开，但不足以进一步区分浏览器调度、旧场景命令排空和合成等待。优化后仍有慢样本，不能据单轮最快值推断稳定提速。
+
+### 第十三轮的换稿与构建
+
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/dc0af2cec092adba21a36ada6688b7272681a389) · [作业结果](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53151779663)
+
+[甜词](../../src/folia/visualizerStartup.mjs)在软件播放时复用同曲画布，暂停且时刻、词稿、字形都未变化时，每 100 毫秒最多刷新一次装饰。换稿、清空、字号和窗口变化、字体就绪及恢复播放都重新绘制。恢复播放时如首次音频和画面尚未对齐，[采样程序](../../tests/helpers/folia-companion-sample.mjs)仍返回该次错误。只有文档身份核对通过才能保留连接，下一次重新读取音频、歌词、布局，沿用本次截止时间。
+
+本机 Windows D3D11、macOS ARM64、Linux X11 和 Wayland 各通过 57 组、1,596 个组合。Intel 的 sonnet、rings、lizi-552、lizi-559、文闪、甜词、花笺均通过全部文件。
+
+- [macOS 15 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53151779663/job/164592386326)的町景在恢复播放时用了 3,549 毫秒，最慢一读进入舞台前等待 2,523 毫秒，内容匹配。未进入文件循环，合计通过 56 组、1,568 个组合。
+- [macOS 26 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53151779663/job/164592386330)的町景在 alignedWords、forced 分别用了 2,297、2,457 毫秒。TTML-complete 两点在 20 和 1,195 毫秒内完成，罗马音和假名进度符合预期。tempera 的 FIA-alternates、TTML-complete 分别耗时 3,992、3,644 毫秒。合计通过 55 组、1,592 个组合。
+- [Windows 托管机](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53151779663/job/164592386436)成功解包并启动了播放器。lizi-621 有 15 个文件未通过，lizi-631 恢复播放时音频前读用时 11,984 毫秒。其后 16 组全部在首个 2.5 秒音频定位超时。四核 SwiftShader 这次仅通过 39 组、1,105 个组合。
+
+### 第十二轮的失败样本
+
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/0a39ef04550c3eae8980e720f35337188bd299bd) · [作业结果](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53149887992)
+
+macOS ARM64、Linux X11 和 Wayland 均通过全部 57 组、1,596 个组合。两代 Intel 的 sonnet、tempera、rings、lizi-552、lizi-559、文闪均通过全部文件。以下超时保留为失败。进入舞台前的等待包括跨进程调度，不能把全部等待时间当成屏幕上的错词时长。
+
+- macOS 15 Intel 通过 54 组、1,566 个组合。[町景](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53149887992/job/164586448918)切到 TTML-nested 时用时 2,228 毫秒。最慢一读耗时 2,222 毫秒，其中进入文档前 2,218 毫秒，文档内 1 毫秒，读到时内容匹配。TTML-complete 两点的字序和分轨进度均正确。[甜词和花笺](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53149887992/job/164586448963)分别在 SVL-point 和恢复播放时超时。甜词用时 2,318 毫秒，单读在文档内花了 1,861 毫秒。花笺在获取舞台时用时 2,127 毫秒，未进入文件循环。
+- [macOS 26 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53149887992/job/164586448905)中，町景定位 7 秒和 nebbia 恢复播放分别耗时 2,225 和 3,938 毫秒，最慢一读进入文档前分别等待 2,079 和 3,917 毫秒。两组都未进入文件循环。metaphor 切到 LAB 用时 2,233 毫秒。三次读到的内容均匹配。四批合计通过 54 组、1,539 个组合。
+- [Windows 托管机](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53149887992/job/164586448863)在解包 Folia 源码时失败，未运行歌词检查。本机复现 Git Bash 的 GNU tar 处理盘符路径时重复启动子进程。[构建脚本](../../scripts/folia.mjs)改为优先调用 Windows 系统 tar，并将河岸细节模块纳入缓存校验。保持 Git 工具目录优先时已能重编译舞台。
+
+### 第十一轮的换词与加载
+
+[独立测试提交](https://github.com/AffectionParadise/LightMusic-Next/commit/37344684bd22b0e2bc4aaff7bc30d68032d409c3) · [作业结果](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53148061387)
+
+这轮仅统计远端。macOS 15 Intel、macOS ARM64、Linux X11 与 Wayland 均通过全部 57 组、1,596 个组合、399 个基准采样和 17 组可见 WebGL2 绘制。两代 Intel 的町景在 TTML-complete 的原位读数分别用时 14、11 毫秒，回跳分别用时 405、480 毫秒，字序及三组百分比都正确。
+
+[macOS 26 Intel 第四批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53148061387/job/164580729981)的文闪（wenflash）切换 SVL-point 耗时 2,029 毫秒。单次读取 2,009 毫秒，其中进入文档前 1,984 毫秒，文档内 1 毫秒，返回 24 毫秒。读到时字幕匹配。这次记录只定位到文档外等待，不能据此断定屏幕错词持续了 2 秒，也不能证明等待全由场景重建造成。
+
+macOS 26 Intel 合计 56/57 组、1,595/1,596 个组合。失败仅限上述一次。两代 Intel 的町景、sonnet、tempera、rings、lizi-552、lizi-559 本轮均通过 28 份文件。macOS 15 和 26 上，公路新文档从写入到脚本启动分别仍隔了 5,643 和 8,561 毫秒，期间无法只靠页面内计时区分浏览器调度、上一场景资源释放和合成等待。
+
+### 第十轮的失败与中断
+
+[第十轮提交](https://github.com/AffectionParadise/LightMusic-Next/commit/97b1bafd629f63d33a2664a6bd4b9cdf775c7c6b) · [作业结果](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53144986592)
+
+Windows D3D11、macOS 26 ARM64、Linux X11 和 Wayland 均通过 57 组与 1,596 个组合。Linux 两个环境的 tune 在首个定位点一度未拿到字幕，均在原时限内恢复。远端 11 个作业中 9 个通过。两代 Intel 的 sonnet、rings 均通过，以下失败另外保留。
+
+- [macOS 15 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53144986592/job/164571041506)的 tempera 换入 FIA 时耗时 3,648 毫秒，町景恢复播放用时 2,187 毫秒。最慢一次读取进入舞台前分别等待 3,469 和 1,780 毫秒，文档内分别用时 3 和 1 毫秒。读到时两者内容均匹配。町景未进入文件循环，四批合计通过 55/57 组、1,567/1,596 个组合。
+- [macOS 26 Intel 第一批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53144986592/job/164571041660)的町景在 13 和 258 毫秒内读到上述两组进度。[第三批](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53144986592/job/164571041814)的 lizi-559 在 15,055 毫秒发生舞台重置，此前未记录到写入新子文档，随后等候目标超时。四批合计通过 56/57 组、1,568/1,596 个组合。
+- Windows SwiftShader 先单独跑过 5 组、140 个组合。全量运行中 lizi-010 切入 ElevenLabs 样本时，音频前读用时 2,617 毫秒。进程中断前保存 28 组，27 组通过，剩余 29 组没有结果。两次运行不合并计数。
+
+### 两代 Intel 的图形能力
+
+第十五轮的 8 个有效作业在 Electron 中各测 12 种配置，共 96 次。72 次读回正确像素，全部是 SwiftShader。其余 24 次均禁用软件回退，均未绑定成功。8 个作业都通过了原生 Metal 计算和绘制检查。原先卡在准备阶段的作业没有产生探测结果。
+
+第十至十五轮合计 48 个有效 Intel 作业、576 次探测。其中 431 次由 SwiftShader 读回像素，144 次严格要求硬件的路径未能绑定。另 1 次是[第十四轮 macOS 26 默认路径超时](https://github.com/AffectionParadise/LightMusic-Next/actions/runs/53152499440/job/164594631565)。没有一次读回像素的 WebGL2 上下文被识别为硬件加速。
+
+[原生 Metal 探测](../../tests/helpers/folia-intel-metal.swift)分别计算和绘制。绘制时先清黑色，再用三角形覆盖 1 × 1 的目标，拷贝到可读缓冲区并核验 RGBA。两类原生测试都在虚拟 Metal 设备上通过。设备报告 Mac1，未报告 Mac2。原生 OpenGL 普通上下文能读回像素，但没有加速标记，严格要求加速时没有合适的像素格式。
+
+[Electron 探测](../../tests/helpers/folia-webgl-probe.mjs)在系统默认、Metal 和 OpenGL 三种路径上禁止软件回退时，均在绑定上下文处失败。允许软件绘制时能正确读回像素，实际渲染器为 SwiftShader。因此 Intel 已验证的是软件路径上的原动效。上述结果不能证明 Intel 实体显卡的 WebGL2 可用性或性能，ARM64 上的虚拟 Metal 也不能替代这项验收。
+
+### 合并与复核范围
+
+远端作业使用独立测试分支。工作区还有并行改动，另用隔离副本运行 Windows 完整播放器。最后一次复制覆盖 3,793 个文件，复制前后基线均为 `d81a50b9`，内容摘要和文件差异记录见数据文件的 `intelRetest.mergedPlayer`。该副本保留了栅栏失效时直接恢复、按需查找影子 DOM 等并行调整，与远端测试提交有差异。
+
+- 合并副本在 24 个逻辑处理器上用 SwiftShader 连续通过 57 组、1,596 个文件组合、399 个基准采样、57 组长句及 17 组可见 WebGL2 绘制。普通页和桌面歌词检查通过。暂停时最大音频偏差为 0 毫秒，恢复时最大偏差为 12 毫秒，成功的文件定位最慢为 417 毫秒。町景两次 TTML-complete 采样分别用了 20 和 11 毫秒，lizi-559 在 3,145 毫秒后就绪。
+- 工作区的 58 个相关测试文件共 642 个用例通过。类型、静态检查、模块依赖与中文注释检查通过。另在工作区和测试分支逐一对照 192 种帧率条件，覆盖软件与硬件、播放与预览、用户指定更低帧率等情况。
+- 复测使用本地静音样本，不访问歌曲服务。逐文件进度按音频时钟和可见字幕读取。测试可以识别错词、缺轨和超时，不能代替逐帧录像或测量实体 Intel 显卡的负载。
 
 ## Intel Mac 定位与内嵌场景复测
 
