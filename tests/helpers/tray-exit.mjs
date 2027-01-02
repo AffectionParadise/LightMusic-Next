@@ -37,7 +37,10 @@ export async function observeTrayExit(instance, main) {
     app.on('before-quit', event => note(event.defaultPrevented ? 'save-pending' : 'quit-accepted'))
     // 最后启动的调度进程不在点击前的 Electron 快照里。只读记录，不将进程号写入测试结果。
     const extra = []
-    process.getBuiltinModule('node:diagnostics_channel').channel('tracing:child_process.spawn:end')
+    const { channel } = process.getBuiltinModule('node:diagnostics_channel')
+    channel('lightmusic:exit-assist').subscribe(({ pid }) => extra.push({ pid }))
+    // 旧构建仍通过 Node 启动，保留同一套进程回收检查用于对照。
+    channel('tracing:child_process.spawn:end')
       .subscribe(({ process: child }) => {
         if (child.spawnargs.some(arg => /[/\\]exitAssist\.js$/.test(arg))) extra.push(child)
       })

@@ -1,7 +1,8 @@
 import type { App, ProcessMetric } from 'electron'
-import { spawn } from 'node:child_process'
+import { channel } from 'node:diagnostics_channel'
 import { cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
+import { startExitProcess } from '../../services/integrations/exitProcess'
 
 const services = new Set(['network.mojom.NetworkService', 'audio.mojom.AudioService', 'video_capture.mojom.VideoCaptureService'])
 
@@ -52,14 +53,7 @@ export function observeExitPressure(host: Pick<App, 'once' | 'getAppMetrics'>, s
 }
 
 function assist(targets: ReturnType<typeof exitTargets>) {
-  // 此后 Node 工作线程不再运行。使用随包运行时，独立于调试连接，不继承用户资料、端口或启动参数。
-  const worker = spawn(process.execPath, [fileURLToPath(new URL('./exitAssist.js', import.meta.url))], {
-    windowsHide: true, stdio: 'ignore',
-    env: {
-      SystemRoot: process.env.SystemRoot, ELECTRON_RUN_AS_NODE: '1',
-      LIGHTMUSIC_EXIT_ASSIST: JSON.stringify({ owner: process.pid, started: Date.now(), targets })
-    }
-  })
-  worker.on('error', () => {})
-  worker.unref()
+  const pid = startExitProcess(fileURLToPath(new URL('./exitAssist.js', import.meta.url)), targets)
+  // 助手不在 Electron 的进程清单内。仅通知本进程里的退出观察器，不写入应用日志。
+  if (pid) channel('lightmusic:exit-assist').publish({ pid })
 }
