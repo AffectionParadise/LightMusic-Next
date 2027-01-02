@@ -11,11 +11,13 @@ import { guideWave } from '../helpers/guide-wave.mjs'
 import { reserveAudioOutput } from '../helpers/audio-output.mjs'
 import { percent, startLoad, stopLoad, usage, waitIdle } from '../helpers/ambient-load.mjs'
 import {
-  beginFoliumHandoff, foliumScene, installPaintDelay, observeEmbeddedDraws, observeFolium, observeStardrift,
-  delayFirstSignal, observeStageDocument, verifyPaintDelay, waitForFoliumSong
+  beginFoliumHandoff, foliumScene, observeEmbeddedDraws, observeFolium, observeStardrift,
+  observeStageDocument, waitForFoliumSong
 } from '../helpers/folium-observer.mjs'
+import { delayFirstSignal, installPaintDelay, simulateBusySignal, verifyPaintDelay } from '../helpers/folium-paint-delay.mjs'
 import { cancelMovieExport } from '../helpers/movie-cancel.mjs'
 import { captureCompositor, compareFoliumStalls, watchFoliumClocks } from '../helpers/folium-trace.mjs'
+import { glassTestCover, observeGlassCover, verifyGlassCover } from '../helpers/folium-cover.mjs'
 
 const args = process.argv.slice(2)
 const files = args.filter(name => !name.startsWith('--'))
@@ -30,9 +32,12 @@ using profile = mkdtempDisposableSync(join(tmpdir(), 'lm-folium-'))
 const ids = ['a'.repeat(64), 'b'.repeat(64)]
 const data = {}
 const mod = args.find(name => name.startsWith('--mod='))?.slice(6)
+const covers = !full && mod === 'lizi-581-spatial-glass'
 const skew = args.includes('--stall-skew')
-const stall = skew || args.includes('--stall')
-const trace = args.find(arg => ['--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
+const extended = args.includes('--stall-long')
+const busy = args.includes('--stall-busy')
+const stall = skew || extended || busy || args.includes('--stall')
+const trace = args.find(arg => ['--trace-whole', '--trace-stall', '--trace-start', '--trace-focus', '--trace-early', '--trace-late', '--trace'].includes(arg))
 if (trace) assert.ok(mod && full && !actionsOnly, '合成追踪仅用于编号舞台的本地整曲诊断')
 if (stall) assert.ok(!full && /^lizi-(581|582|614|674)-/.test(mod), '停绘注入仅允许四个内置舞台的合成回归')
 if (mod !== undefined) assert.match(mod, /^lizi-\d+-[a-z0-9-]+$/, '需要编号舞台的完整注册 ID')
@@ -46,6 +51,7 @@ for (const [i, id] of ids.entries()) {
   assert.ok(format.duration > 45)
   console.log('input', i, format.sampleRate, format.duration)
   data[id] = { id, path, duration: format.duration, title: '舞台测试 ' + i, qualityChecked: true }
+  if (covers) Object.assign(data[id], glassTestCover(profile.path, i))
   // 用固定行号覆盖换行，避免把本地歌词内容写入日志。
   writeFileSync(join(profile.path, id + '.lrc'), Array.from({ length: Math.ceil(format.duration / 4) }, (_, n) =>
     '[' + String(Math.floor(n / 15)).padStart(2, '0') + ':' + String(n * 4 % 60).padStart(2, '0') + '.00]Test ' + n
@@ -90,6 +96,8 @@ try {
   if (stall) await w.addInitScript(installPaintDelay)
   if (mod) {
     const probes = stall ? [installPaintDelay, observeEmbeddedDraws] : [observeEmbeddedDraws]
+    if (covers) probes.push(observeGlassCover)
+    if (busy) probes.push(simulateBusySignal)
     if (skew) probes.unshift(delayFirstSignal)
     await w.addInitScript(observeStageDocument, probes.map(probe => '(' + probe.toString() + ')();').join('\n'))
   }
@@ -113,9 +121,13 @@ try {
       })
     })
     await w.evaluate(() => {
-      window.failedRoutes = 0
+      window.failedRoutes = []
       window.light.onQueueUpdate(state => {
-        if (state.outputFallback || state.deviceMissing) window.failedRoutes++
+        // 保留首个异常及所属会话。恢复后的快照会覆盖原因，错误原文还可能包含设备名或文件名。
+        if ((state.outputFallback || state.deviceMissing) && window.failedRoutes.length < 8) {
+          window.failedRoutes.push({ at: Date.now(), session: state.session, fallback: !!state.outputFallback,
+            missing: !!state.deviceMissing, error: !!state.error })
+        }
       })
     })
   }
@@ -124,9 +136,11 @@ try {
   const report = side => w.evaluate(name => window.foliumTrace.report(name), side)
   const state = () => w.evaluate(async () => {
     const s = await window.light.initial()
+    const failures = window.failedRoutes ?? []
     return { session: s.session, startedSession: s.startedSession, playing: s.playing,
       token: s.pcmSession ?? s.session, output: s.prefs.output, native: s.nativeOutput, info: s.outputInfo,
-      failed: !!(s.error || s.outputFallback || s.deviceMissing || window.failedRoutes) }
+      failed: !!(s.error || s.outputFallback || s.deviceMissing || failures.length),
+      error: !!s.error, fallback: !!s.outputFallback, missing: !!s.deviceMissing, failures }
   })
   const session = async () => (await state()).session
   const seek = async time => send({ type: 'seek', time, session: await session() })
@@ -146,6 +160,10 @@ try {
   const verifyRoute = async label => {
     if (!exclusive) return
     const s = await until(state, s => s.failed || !!s.info)
+    if (s.failed) {
+      const { outputOpenings, outputReopens } = JSON.parse(await send({ type: 'streamMetrics' }))
+      console.log('route failure', label, JSON.stringify({ ...s, outputOpenings, outputReopens }))
+    }
     assert.ok(s.output === 'exclusive' && s.native && !s.failed && /^WASAPI · \d+ Hz · \w+LE$/.test(s.info), JSON.stringify(s))
     const counters = () => app.evaluate((_, token) => globalThis.foliumPcm[token], s.token)
     const previous = (await counters())?.nonzero ?? 0
@@ -199,6 +217,7 @@ try {
   assert.equal(preview.source, 'preview')
   assert.equal((await report('main')).source, 'live')
   assert.equal(await w.evaluate(() => window.foliumTrace.created), created)
+  if (covers) await verifyGlassCover([main, studio], 0)
   const win = await app.browserWindow(w)
   const width = await main.evaluate(() => innerWidth)
   await win.evaluate(window => {
@@ -245,7 +264,7 @@ try {
     const ended = () => w.waitForFunction(() => window.foliumTrace.ended.length > 0, null,
       { polling: 200, timeout: Math.ceil(duration * 1000) + 18000 })
     let initial
-    if (trace === '--trace-start') {
+    if (trace === '--trace-start' || trace === '--trace-whole' || trace === '--trace-stall') {
       const armed = Promise.withResolvers()
       const [recording, route] = await Promise.all([
         captureCompositor(w, duration, trace, armed.resolve),
@@ -339,7 +358,7 @@ try {
     await send({ type: 'settings', patch: { staticLyrics: false } })
     await running()
   }
-  if (stall) await verifyPaintDelay(w, [main, studio], report, mod === 'lizi-581-spatial-glass', skew)
+  if (stall) await verifyPaintDelay(w, [main, studio], report, { glass: covers, skew, extended, busy })
   const beforeSeek = await session()
   let pair = [main, studio]
   const observe = async label => {
@@ -426,12 +445,13 @@ try {
         // 同时检查舞台消费结果。仅有时钟、频谱和 WebGL 绘制不能证明歌词到达了新文档。
         const count = Math.ceil(data[ids[index]].duration / 4)
         assert.deepEqual(active.map(r => r.stageLines), [count, count])
+        if (covers) await verifyGlassCover(pair, index)
       }
       console.log('scene', type, JSON.stringify(active.map((r, i) => ({
         reused: pair[i] === old[i], firstMs: Math.round(r.firstSongDraw - handoff.origin),
         resumedPosition: r.resumedPosition
       }))))
-      if (/^lizi-(582|614|674)-/.test(mod)) {
+      if (/^lizi-(581|582|614|674)-/.test(mod)) {
         assert.ok(pair.every((frame, i) => frame === old[i]))
         for (const draw of active) {
           const init = draw.changes.find(change => change.changed)

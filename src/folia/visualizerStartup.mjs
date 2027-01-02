@@ -235,14 +235,15 @@ export function adaptVisualizerStartup(source, filename) {
     code = once(code, 'staticMode: Boolean(props.staticMode),',
       "staticMode: Boolean(props.staticMode),\n        liveStaticLine: modId === 'visualizer-kinetic',")
     code = once(code, '    return (\n        <FoliumMountHost', `    const syncLines = (modId === 'wenflash' || modId === 'huajian' || modId === 'sweet-lyrics' || modId === 'visualizer52hz') && !ctx.staticMode && !ctx.isPreview && isSoftwarePlayback();
+    const glass = modId === 'lizi-581-spatial-glass' ? props.glassPlayback : undefined;
     const session = useMemo(
-        () => syncLines ? createFoliumLyrics(ctx) : createLiziSession(modId, ctx),
-        [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncLines,
+        () => syncLines ? createFoliumLyrics(ctx) : createLiziSession(modId, ctx, glass),
+        [modId, props.currentTime, props.staticMode, props.isPreviewMode, syncLines, Boolean(glass),
             modId === 'lizi-674-neon-alley' || syncLines ? props.coverUrl : null,
             syncLines ? props.seed : null, syncLines ? props.songTitle : null,
             syncLines ? props.songArtist : null, syncLines ? props.songAlbum : null],
     );
-    React.useLayoutEffect(() => session?.commit(ctx), [session, ctx]);
+    React.useLayoutEffect(() => session?.commit(ctx, glass), [session, ctx, glass]);
     return (
         <FoliumMountHost`)
     return 'import { createLiziSession } from ' + session + '\n' +

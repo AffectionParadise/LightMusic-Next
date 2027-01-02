@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
+import { createLiziSession } from '../../src/folia/liziSession'
 
 const plugin = '../../third-party/folia/build-renderer.mjs'
 const { default: createPlugin } = await import(plugin)
@@ -9,11 +10,12 @@ const file = resolve('third-party/folia/mods/lizi/shared/bridge.mjs')
 const code = await createPlugin().transform(readFileSync(file, 'utf8'), file) as string
 
 // 执行完整的构建后共享桥。等尺寸回报前 iframe 还没有窗口，已移除的旧文档也可能回传空来源。
-function prepare() {
+function prepare(view = {}) {
   const register = vi.fn()
   const subscribe = vi.fn()
   const unsubscribe = vi.fn()
   const onFrame = vi.fn()
+  const onChange = vi.fn()
   const postMessage = vi.fn()
   const frame = {
     style: {}, setAttribute: vi.fn(), addEventListener: vi.fn(), srcdoc: '',
@@ -38,17 +40,37 @@ function prepare() {
   install({ registries: { visualizers: { register } } }, { html: '<head></head>' })
   const song = { title: '旧' }
   const dispose = register.mock.calls[0][0].mount({ appendChild: vi.fn() }, {
-    getDisplay: () => ({ showText: true }), isPaused: () => false, onFrame, onChange: vi.fn(),
+    getDisplay: () => ({ showText: true }), isPaused: () => false, onFrame, onChange,
     song, lines: [{ text: '测试', startTime: 0 }], lyricTime: { get: () => 0.4 },
-    audio: { getBands: () => ({ bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }) }
+    audio: { getBands: () => ({ bass: 0, lowMid: 0, mid: 0, vocal: 0, treble: 0 }) }, ...view
   })
   const receive = subscribe.mock.calls.find(([type]) => type === 'message')![1]
   const ready = (source: unknown) => receive({ source, data: { __c100: 1, type: 'ready' } })
   const draw = () => onFrame.mock.calls[0][0](100)
+  const change = () => onChange.mock.calls[0][0]()
   const load = () => frame.addEventListener.mock.calls.find(([type]) => type === 'load')?.[1]()
   const messages = () => postMessage.mock.calls.map(([data]) => data)
-  return { frame, ready, receive, resize, load, song, draw, dispose, unsubscribe, messages }
+  return { frame, ready, receive, resize, load, song, draw, change, dispose, unsubscribe, messages }
 }
+
+it('玻璃视窗封面迟到只更新纹理，封面移除或不是受支持的图片时清空旧图', async () => {
+  const first = { staticMode: false, seed: 'a', lines: [], song: { title: '测试' } }
+  const session = createLiziSession('lizi-581-spatial-glass', first, { session: 1 })!
+  const stage = prepare(session.context)
+  stage.resize()
+  stage.ready(stage.frame.contentWindow)
+  const cover = 'data:image/png;base64,QQ=='
+  for (const coverUrl of [cover, cover, undefined, 'https://invalid.example/image.jpg']) {
+    session.commit(first, { session: 1, coverUrl })
+    stage.change()
+    stage.draw()
+    await Promise.resolve()
+  }
+  const messages = stage.messages()
+  expect(messages.filter(m => m.type === 'init')).toHaveLength(1)
+  expect(messages.filter(m => m.type === 'lm-cover').map(m => m.payload.cover)).toEqual(['', cover, '', ''])
+  stage.dispose()
+})
 
 it('切歌时旧窗口的就绪消息不能消费新舞台的首次初始化', () => {
   const stage = prepare()

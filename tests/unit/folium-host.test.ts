@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
 import { foliumBudget } from '../../src/folia/foliumAudio'
 import { createFoliumHost } from '../../src/folia/foliumHost'
+import { createLiziSession } from '../../src/folia/liziSession'
 import { createFoliumPacer, foliumRate } from '../../src/folia/foliumPacing'
 import { stageSpectrum } from '../../src/renderer/src/audio/stageSpectrum'
 
@@ -232,7 +233,7 @@ it.each(views)('$id 只给新鲜频段附带一次补绘位置，并遵守低帧
   const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element, view, {
     onFrame: vi.fn(), onResize: vi.fn()
   })
-  const relay = vi.fn<(at: number, redraw?: { time: number; sent: number }) => boolean>(() => true)
+  const relay = vi.fn<(at: number, redraw?: { time: number; sent: number; issuedAt: number }) => boolean>(() => true)
   Reflect.get(client.bind({ ...view }), 'onLiziSignal')(relay)
   const send = (n: number, age = 0, time = 1.5) =>
     host.accept(packet(n, 7, preview ? 'preview' : 'live'), age, time)
@@ -241,7 +242,7 @@ it.each(views)('$id 只给新鲜频段附带一次补绘位置，并遵守低帧
   spend(100)
   const before = Date.now()
   send(1, 30)
-  expect(relay).toHaveBeenCalledWith(100, { time: 1.5, sent: expect.any(Number) })
+  expect(relay).toHaveBeenCalledWith(100, { time: 1.5, sent: expect.any(Number), issuedAt: 100 })
   expect(relay.mock.calls[0][1]?.sent).toBeGreaterThanOrEqual(before - 30)
   expect(relay.mock.calls[0][1]?.sent).toBeLessThanOrEqual(Date.now() - 30)
   spend(79)
@@ -262,7 +263,41 @@ it.each(views)('$id 只给新鲜频段附带一次补绘位置，并遵守低帧
   client.close()
 })
 
-it('空间玻璃视窗跨会话重建，旧文档迟到卸载不拦截新文档的频谱', () => {
+it('玻璃视窗复用时，只有已提交的会话能绘制和接受补绘', () => {
+  const { host, element, tick, spend } = fixture()
+  const id = 'lizi-581-spatial-glass'
+  const current = { ...config, mode: 'mod:' + id + ':stage' }
+  const initial = {
+    staticMode: false, seed: 'a', song: null, lines: [],
+    isPaused: () => false, audio: host.audio(() => false)
+  }
+  const stage = createLiziSession(id, initial, { session: 7 })!
+  host.configure(current)
+  const client = host.mount(id, 'visualizer ' + id + ':stage', element as unknown as Element,
+    stage.context, { onFrame: vi.fn(), onResize: vi.fn() })
+  const ctx = client.bind({ ...stage.context })
+  const relay = vi.fn(() => true)
+  Reflect.get(ctx, 'onLiziSignal')(relay)
+  host.configure({ ...current, session: 8 })
+  tick(100)
+  spend(120)
+  host.accept(packet(1, 8), 0, 0.12)
+  expect(ctx.isPaused()).toBe(true)
+  expect(ctx.audio.getSpectrum()).toBeNull()
+  expect(relay).not.toHaveBeenCalled()
+  stage.commit({ ...initial, seed: 'b' }, { session: 8 })
+  expect(ctx.isPaused()).toBe(false)
+  expect(ctx.audio.getPower()).toBeGreaterThan(0)
+  spend(120)
+  host.accept(packet(2, 8), 0, 0.24)
+  expect(relay).toHaveBeenCalledOnce()
+  client.close()
+  spend(120)
+  host.accept(packet(3, 8), 0, 0.36)
+  expect(relay).toHaveBeenCalledOnce()
+})
+
+it('没有快照交接的玻璃视窗按会话重建，旧文档迟到卸载不拦截新文档的频谱', () => {
   const { host, element, tick, spend } = fixture()
   const id = 'lizi-581-spatial-glass'
   const current = { ...config, mode: 'mod:' + id + ':stage' }

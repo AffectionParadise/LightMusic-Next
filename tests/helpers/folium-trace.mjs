@@ -35,7 +35,7 @@ export function watchFoliumClocks() {
 export function compareFoliumStalls(draws, arrivals) {
   const rows = []
   for (const [side, draw] of draws.entries()) {
-    for (const key of ['tickStalls', 'stalls']) {
+    for (const key of ['tickStalls', 'stalls', 'packetStalls']) {
       for (const { at, gap } of draw[key] ?? []) {
         rows.push({ side, key, at, gap, covered: arrivals[0] <= at && arrivals.at(-1) >= at + gap,
           blocks: 0, max: 0, overlapMs: 0 })
@@ -65,12 +65,17 @@ export function compareFoliumStalls(draws, arrivals) {
 const renderer = new Map([
   ['ExternalBeginFrameSource::OnBeginFrame', 'source'],
   ['Scheduler::BeginImplFrame', 'impl'],
+  ['Scheduler::OnBeginImplFrameDeadline', 'deadline'],
+  ['ProxyImpl::SetNeedsCommitOnImplThread', 'request'],
   ['ProxyImpl::ScheduledActionSendBeginMainFrame', 'sent'],
   ['ProxyMain::BeginMainFrame', 'main'],
   ['FireAnimationFrame', 'animation'],
   ['LayerTreeHost::WaitForCommitCompletion', 'commitWait'],
   ['ProxyMain::BeginMainFrame::commit', 'commit'],
+  ['ProxyImpl::ReadyToCommit', 'ready'],
   ['ProxyImpl::Commit', 'apply'],
+  ['LayerTreeHostImpl::ActivateSyncTree', 'activate'],
+  ['LayerTreeHostImpl::DidNotProduceFrame', 'noFrame'],
   ['WidgetBase::DidCommitAndDrawCompositorFrame', 'draw'],
   ['RasterTask', 'raster'],
   ['Layout', 'layout'],
@@ -82,12 +87,55 @@ const renderer = new Map([
 ])
 const shared = new Map([
   ['WinVSyncProvider::GetVSyncIntervalIfAvailable', 'vsyncQuery'],
+  ['DisplayScheduler::BeginFrame', 'viz'],
+  ['SendBeginFrameDecision', 'decision'],
   ['Display::DrawAndSwap', 'swap'],
   ['DXGISwapChainImageBacking::Present', 'present'],
+  ['DCompPresenter::Present', 'directComposition'],
   ['SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'buffers']
 ])
+const gpuSteps = new Map([
+  ['Scheduler::RunTask', 'scheduler'], ['Receive mojo message', 'receive'],
+  ['GpuChannel::ExecuteDeferredRequest', 'deferred'], ['GpuChannel::CreateCommandBuffer', 'create'],
+  ['CommandBufferStub::OnAsyncFlush', 'flush'], ['CommandBufferService:PutChanged', 'decode'],
+  ['CommandBufferStub::WaitForGetOffsetInRange', 'waitOffset'], ['GLContextEGL::MakeCurrent', 'context'],
+  ['WebGL', 'webgl'], ['SharedImageStub::OnCreateSharedImage', 'image'],
+  ['SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass', 'skia'], ['SkiaOutputSurfaceImplOnGpu::SwapBuffers', 'swap'],
+  ['DXGISwapChainImageBacking::Present', 'present'], ['DCompPresenter::Present', 'directComposition'],
+  ['DCLayerTree::CommitAndClearPendingOverlays::Commit', 'overlayCommit']
+])
+
+// 按完整任务的进程、线程和时间边界找子调用。它们可以互相嵌套，不能相加，也不能当成显卡执行时间。
+function slowGpuTask(events, task, start, end) {
+  const { pid, tid, ts, dur, tdur } = task
+  const detail = { fromMs: (ts - start) / 1000, wholeMs: dur / 1000, steps: {} }
+  if (Number.isFinite(tdur) && tdur >= 0) detail.wholeThreadMs = tdur / 1000
+  for (const event of events) {
+    if (event.ph !== 'X' || event.pid !== pid || event.tid !== tid || !(event.dur > 0)) continue
+    const key = gpuSteps.get(event.name)
+    if (!key || event.ts < ts || event.ts + event.dur > ts + dur) continue
+    const overlap = Math.min(end, event.ts + event.dur) - Math.max(start, event.ts)
+    if (overlap > 0) detail.steps[key] = Math.max(detail.steps[key] ?? 0, overlap / 1000)
+  }
+  return detail
+}
+
 // 同进程的工作线程也会触发脚本、计时器和垃圾回收。窗口是否能处理任务只看停止标记所在的线程。
 const mainOnly = new Set(['script', 'timer', 'gc', 'minorGc', 'animation', 'main', 'commitWait', 'commit', 'paint', 'layout'])
+
+// Blink 在排队和开始派发时共用字符串标识。只配对同一窗口线程、两端都在观察区间内的事件。
+// 这里只能反映该线程全部文档的消息排队，不能把未配对事件当成丢包，也不导出标识或调用栈。
+function postMessageStats(queued, handled) {
+  const stats = { scheduled: queued.size, handled: handled.size, paired: 0, maxMs: null, over100: 0 }
+  for (const [key, at] of handled) {
+    const sent = queued.get(key)
+    if (sent === undefined || sent > at) continue
+    stats.paired++
+    stats.maxMs = Math.max(stats.maxMs ?? 0, (at - sent) / 1000)
+    if (at - sent > 100000) stats.over100++
+  }
+  return stats
+}
 
 // 主帧事件可能同时包含流标记和完整事件，后者才有可比较的持续时间。只统计与目标区间相交的部分。
 export function summarizeTrace(events, gapMs) {
@@ -98,12 +146,31 @@ export function summarizeTrace(events, gapMs) {
   const start = end - span
   const phases = {}, display = {}, cadence = {}
   const samples = new Map()
-  let first = Infinity
+  const queued = new Map(), handled = new Map()
+  // 线程名来自 Chromium 的元数据。缺少标识时宁可不归类，也不能将工作线程的任务当成一次合成等待。
+  const tasks = new Map()
+  for (const { name, pid, tid, args, ph, ts } of events) {
+    if (tid !== undefined && pid === marker.pid && tid === marker.tid && ts >= start && ts < end) {
+      const id = args?.data?.traceId
+      if (typeof id === 'string' && id) {
+        if (name === 'SchedulePostMessage' && (ph === 'I' || ph === 'i')) queued.set(id, ts)
+        if (name === 'HandlePostMessage' && ph === 'X') handled.set(id, ts)
+      }
+    }
+    if (ph !== 'M' || name !== 'thread_name' || tid === undefined) continue
+    const key = pid + '/' + tid
+    if (pid === marker.pid && args?.name === 'Compositor') tasks.set(key, 'compositorTask')
+    if (args?.name === 'VizCompositorThread') tasks.set(key, 'vizTask')
+    if (args?.name === 'CrGpuMain') tasks.set(key, 'gpuTask')
+  }
+  let first = Infinity, slowGpu
   for (const { name, ts, dur, tdur, pid, tid, ph } of events) {
     if (ph !== 'X' || !(ts > 0) || !(dur >= 0)) continue
-    const task = name === 'ThreadControllerImpl::RunTask' && tid !== undefined && tid === marker.tid
-    const local = pid === marker.pid && (task ? 'mainTask' : renderer.get(name))
-    const key = local || shared.get(name)
+    const task = name === 'ThreadControllerImpl::RunTask' && tid !== undefined
+    const thread = task && tasks.get(pid + '/' + tid)
+    const localTask = tid === marker.tid ? 'mainTask' : thread === 'compositorTask' && thread
+    const local = pid === marker.pid && (task ? localTask : renderer.get(name))
+    const key = local || (task ? thread : shared.get(name))
     if (!key) continue
     if (mainOnly.has(key) && marker.tid !== undefined && tid !== marker.tid) continue
     if (local) first = Math.min(first, ts)
@@ -113,6 +180,7 @@ export function summarizeTrace(events, gapMs) {
     counter.count++
     if (overlap / 1000 > counter.maxMs) {
       counter.maxMs = overlap / 1000
+      if (key === 'gpuTask' && overlap >= 32000) slowGpu = { pid, tid, ts, dur, tdur }
       // 只配对最长事件本身的线程运行时间。被边界截断时不能按重叠比例推算 CPU 时间。
       if (overlap === dur && Number.isFinite(tdur) && tdur >= 0) counter.threadMs = tdur / 1000
       else delete counter.threadMs
@@ -123,7 +191,9 @@ export function summarizeTrace(events, gapMs) {
   // 各线程分批写入，不能把文件顺序当作发生顺序。没有覆盖整段时，不对缺失记录推断停顿。
   const covered = first <= start
   if (covered) {
-    for (const key of ['source', 'impl', 'sent', 'main', 'animation', 'draw', 'timer', 'swap', 'present']) {
+    const extras = ['deadline', 'request', 'ready', 'activate', 'vsyncQuery', 'viz', 'decision']
+    for (const key of ['source', 'impl', 'sent', 'main', 'animation', 'draw', 'timer', 'swap', 'present',
+      ...extras.filter(name => samples.has(name))]) {
       const starts = samples.get(key) ?? []
       let previous = start, longest = 0
       for (const stamp of starts.sort((a, b) => a - b)) {
@@ -133,7 +203,10 @@ export function summarizeTrace(events, gapMs) {
       cadence[key] = Math.max(longest, end - previous) / 1000
     }
   }
-  return { spanMs: span / 1000, covered, phases, display, cadence }
+  const summary = { spanMs: span / 1000, covered, phases, display, cadence }
+  if (slowGpu) summary.gpu = slowGpuTask(events, slowGpu, start, end)
+  if (queued.size || handled.size) summary.messages = postMessageStats(queued, handled)
+  return summary
 }
 
 // 仅在显式诊断时运行。环形缓冲可覆盖更早的记录，故在首次长间隔恢复时立即结束，读回延后至负载停止。
@@ -144,13 +217,18 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
   const early = mode === '--trace-early'
   const late = mode === '--trace-late'
   const startup = mode === '--trace-start'
+  // 持续停绘诊断留到出现跨过频谱有效期的窗口空档才收回追踪，避免先被较短的抖动用掉。
+  // 只改变封存追踪的时机。画布和频谱仍按原时限统计与验收。
+  const stall = mode === '--trace-stall'
+  const whole = mode === '--trace-whole' || stall
   const seconds = startup ? 12 : focus ? 4 : 50
   const start = startup ? 0 : Math.min(focus ? 110 : early ? 50 : late ? 140 : 90, Math.max(0, duration - seconds - 5))
-  const length = Math.min(seconds, duration - start - 5) * 1000
+  // 整曲诊断只保留滚动缓冲。结束事件或首次超过所选阈值的间隔到达后立即封存，沿用播放时限。
+  const length = whole ? Math.ceil(duration * 1000) + 18000 : Math.min(seconds, duration - start - 5) * 1000
   const categories = ['cc', 'viz', 'gpu', 'blink.user_timing', 'devtools.timeline']
-  if (focus || early || late || startup) categories.push('toplevel')
+  if (focus || early || late || startup || whole) categories.push('toplevel')
   try {
-    if (!startup) await page.waitForFunction(t => window.foliumTrace.lastTime >= t, start,
+    if (!startup && !whole) await page.waitForFunction(t => window.foliumTrace.lastTime >= t, start,
       { polling: 200, timeout: (start + 12) * 1000 })
     const complete = new Promise(resolve => cdp.once('Tracing.tracingComplete', resolve))
     await cdp.send('Tracing.start', {
@@ -160,7 +238,7 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
     })
     let sample
     try {
-      const observation = page.evaluate(({ ms, threshold, until, startup }) => new Promise(resolve => {
+      const observation = page.evaluate(({ ms, threshold, until, startup, whole }) => new Promise(resolve => {
         const first = performance.now()
         let last = startup ? first : undefined, raf, max = 0, previous = first, slowestTimer = 0, lastStamp, slowest
         const pulse = setInterval(() => {
@@ -189,13 +267,15 @@ export async function captureCompositor(page, duration, mode = '--trace', armed)
               timerAge: now - previous, mediaTime: window.foliumTrace.lastTime }
           }
           if (now - last > threshold) return finish(true)
+          if (whole && window.foliumTrace.ended.length) return finish(false)
           if (until && window.foliumTrace.lastTime >= until) return finish(false)
           last = now
           lastStamp = stamp
           raf = requestAnimationFrame(next)
         }
         raf = requestAnimationFrame(next)
-      }), { ms: length, threshold: focus || startup ? 32 : 100, until: focus ? start + 3 : 0, startup })
+      }), { ms: length, threshold: focus || startup ? 32 : stall ? 350 : 100,
+        until: focus ? start + 3 : 0, startup: startup || whole, whole })
       armed?.()
       sample = await observation
     } finally {

@@ -1,6 +1,8 @@
 // 保留上游客户端、共享桥接和舞台 HTML 原件，以下适配仅用于轻音离线构建。
 import {readFileSync} from 'node:fs';
 import {prepareRiverBank} from './lizi-river.mjs';
+import {adaptGlassCover, adaptGlassStage} from './lizi-glass.mjs';
+import {adaptRedraw} from './lizi-redraw.mjs';
 
 const assets = new URL('./mods/lizi/lizi-664-deep-specimen/assets/', import.meta.url);
 const specimenCredits = readFileSync(new URL('664-credits.json', assets));
@@ -231,6 +233,7 @@ export function adaptLiziBridge(code, replace) {
     code = code.replaceAll('ctx.lines', 'content.lines').replaceAll('ctx.song', 'content.song');
     code = replace(code, 'let disposed = false;', `let disposed = false;
             let content = ctx.readLiziSong?.() ?? ctx;`);
+    code = adaptGlassCover(code, replace);
     code = replace(code, 'if (disposed) return;\n                paintHost();', `if (disposed || !state.started) return;
                 paintHost();`);
     return replace(code, "send('tick', { time: seconds, playing: !ctx.isPaused() });",
@@ -265,92 +268,6 @@ function updateCoverShowcase(url){`);
     return replace(html, 'img.onerror = function(){', `img.onerror = function(){
     if (request !== coverRevision) return;
     coverLoadedUrl = "";`);
-}
-
-// 只改已核对过主循环和消息格式的舞台。普通回调仍是唯一的动画循环，补绘只进入绘制函数一次。
-const redrawStages = new Map([
-    ['lizi-582-tunnel', 'gotInit && THREE_OK'],
-    ['lizi-614-portal', 'gotInit && glReady'],
-    ['lizi-674-neon-alley', 'GL_OK && readySent'],
-    ['lizi-581-spatial-glass', 'initSeen && glReady && renderer && scene && camera'],
-]);
-
-function adaptRedraw(id, source, replace) {
-    let html = source.replaceAll('\r\n', '\n');
-    const tunnel = id === 'lizi-582-tunnel';
-    const glass = id === 'lizi-581-spatial-glass';
-    const start = html.match(/function frame\(now\) ?\{\n +var js0 = [^;]+;/)?.[0];
-    const end = html.match(/S\.js = [^;]+;\n +requestAnimationFrame\(frame\);/)?.[0];
-    if (!start || !end) throw new Error(id + ' 的绘制边界已变化');
-    html = replace(html, end, end.split('\n')[0]);
-    // 前一个包可能被跨文档传输耽搁，后一个包紧跟着到达。源端间隔足够的相邻补绘仍容忍 8 毫秒误差。
-    // 更近时只等剩余间隔，不积压帧。常规绘制、换曲、时钟恢复或新频段到达都使待绘位置失效。
-    const ready = redrawStages.get(id);
-    const guard = 'if (!d || d.__c100 !== 1) return;';
-    html = replace(html, guard, `${guard}
-    if (ev.source === parent && (d.type === "tick" || d.type === "init" || d.type === "live")) cancelSignal();`);
-    html = replace(html, start, `var lastDraw = performance.now(), signalDraw = -Infinity, signalSent = -Infinity;
-  var delayedSignal = null;
-  function cancelSignal() {
-    if (delayedSignal !== null) clearTimeout(delayedSignal);
-    delayedSignal = null;
-  }
-  addEventListener("pagehide", cancelSignal);
-  addEventListener("visibilitychange", cancelSignal);
-  addEventListener("webglcontextlost", cancelSignal, true);
-  function drawSignal(redraw) {
-    signalDraw = performance.now();
-    signalSent = redraw.sent;
-    drawStage(signalDraw, redraw.time);
-  }
-  function requestSignal(redraw) {
-    var gap = performance.now() - lastDraw;
-    var consecutive = lastDraw === signalDraw && redraw.sent - signalSent >= 80;
-    if (gap >= 80 || (consecutive && gap >= 72)) return drawSignal(redraw);
-    var wait = Math.ceil(80 - gap);
-    if (!consecutive || Date.now() - redraw.sent + wait >= 100) return;
-    var timer = setTimeout(function() {
-      if (delayedSignal !== timer) return;
-      delayedSignal = null;
-      var age = Date.now() - redraw.sent;
-      if (document.hidden || !S.playing || !(${ready}) || !(age >= 0 && age < 100) ||
-          performance.now() - lastDraw < 72) return;
-      drawSignal(redraw);
-    }, wait);
-    delayedSignal = timer;
-  }
-  function frame(now) {
-    cancelSignal();
-    if (now - signalDraw >= 8) drawStage(now);
-    requestAnimationFrame(frame);
-  }
-
-  function drawStage(now, position) {
-    ${start.split('\n')[1].trim()}
-    lastDraw = position === undefined ? js0 : now;
-    if (position !== undefined) {
-      S.t = position;${glass ? '\n      lastTickAt = now;' : ''}
-    }`);
-    // 隧道平时自行推进时钟。补绘已经对齐当前包，不能再加一次动画步长。
-    if (tunnel) html = replace(html, 'if (S.playing) S.t += dt;', 'if (position === undefined && S.playing) S.t += dt;');
-    // 中继发送至少相隔 80 毫秒。玻璃视窗若仍按 60 毫秒截断，镜头和文字会持续落后。
-    // 仅在频谱有效期内按实际间隔推进，常规帧和长时间挂起后沿用上游的步长保护。
-    if (glass) html = replace(html, 'if (dt > 0.06) dt = 0.06;',
-        'if (dt > 0.06 && (position === undefined || dt > 0.35)) dt = 0.06;');
-    const live = tunnel ? '} else if (d.type === "live") {' : '} else if (d.type === "live"){';
-    const playing = 'if (typeof p.playing === "boolean") S.playing = p.playing;';
-    const at = html.indexOf(live);
-    const until = html.indexOf(playing, at);
-    if (at < 0 || until < 0) throw new Error(id + ' 的实时频段协议已变化');
-    const update = html.slice(at + live.length, until);
-    return replace(html, live + update + playing, `${live}
-        var redraw = p.lmRedraw;
-        if (redraw) {
-          var age = Date.now() - redraw.sent;
-          if (ev.source !== parent || document.hidden || !S.playing || !p.playing ||
-              !Number.isFinite(redraw.time) || !(age >= 0 && age < 100)) return;
-        }${update}${playing}
-        if (redraw && ${ready}) requestSignal(redraw);`);
 }
 
 // 内嵌舞台各有一条绘制循环。保留原有调度，暂停后只在位置、内容或视图变化时补绘。
@@ -653,7 +570,8 @@ export function adaptLiziStage(id, code, replace) {
     let html = JSON.parse(code.slice(start).trimEnd().replace(/;$/, ''));
     if (id === 'lizi-542-thunderhead' || id === 'lizi-552-rainpavilion' || id === 'lizi-559-highway' || id === 'lizi-563-arcade')
         return code.slice(0, start) + JSON.stringify(adaptPausedScene(id, html)) + ';\n';
-    if (redrawStages.has(id)) html = adaptRedraw(id, html, replace);
+    html = adaptRedraw(id, html, replace);
+    if (id === 'lizi-581-spatial-glass') html = adaptGlassStage(html, replace);
     if (id === 'lizi-582-tunnel' || id === 'lizi-614-portal') return code.slice(0, start) + JSON.stringify(html) + ';\n';
     if (id === 'lizi-674-neon-alley') html = reuseNeonTextures(html, replace);
     // 这些可选接口属于独立 LIZI 服务器，离线播放器沿用舞台内置分词和壁纸回退。

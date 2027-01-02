@@ -5,7 +5,7 @@ import { createFoliumPacer, foliumRate } from './foliumPacing'
 type Size = Readonly<{ width: number; height: number }>
 type Dispose = () => void
 type Frame = (timestamp: number) => void
-type Signal = (timestamp: number, redraw?: { time: number; sent: number }) => boolean
+type Signal = (timestamp: number, redraw?: { time: number; sent: number; issuedAt: number }) => boolean
 type Resize = (size: Size) => void
 type Scope = {
   onFrame: (listener: Frame) => Dispose
@@ -21,7 +21,7 @@ type StageState = {
   exporting: boolean
   frameLimit?: number
 }
-type Mount = { audio?: unknown; isPaused?: () => boolean; staticMode?: boolean }
+type Mount = { audio?: unknown; isPaused?: () => boolean; staticMode?: boolean; matchesLiziSession?: (session?: number) => boolean }
 const noop = () => {}
 
 // 一个隔离舞台文档一份。只接管挂载视图，定时器、异常上报和帧循环继续由上游作用域负责。
@@ -108,9 +108,10 @@ export function createFoliumHost(
           at - lastSignalAt >= 80 && at - sampled <= 350) {
         lastSignalAt = at
         const age = at - sampled
+        // sent 含采样前的传输耗时，用于跨文档判过期。连续中继的间隔只取同一宿主的两个单调时刻。
         const redraw = typeof time === 'number' && Number.isFinite(time) && age < 100 &&
           (!rate || rate > 10) && at - lastFrameAt >= (rate ? 2000 / rate : 0)
-          ? { time, sent: Date.now() - age } : undefined
+          ? { time, sent: Date.now() - age, issuedAt: at } : undefined
         for (const relay of signals.values()) {
           try { if (relay(at, redraw)) relayed++ } catch { skipped++ }
         }
@@ -142,11 +143,12 @@ export function createFoliumHost(
     budgets.set(id, budget)
     let ended = false
     let dirty = 0
-    // 可交接舞台在桥内比对歌曲快照。玻璃视窗按会话重建，卸载前的常规帧、音频读取和补绘也归旧会话。
-    const pinned = id === 'lizi-581-spatial-glass'
+    // 玻璃视窗在提交新快照前继续归属旧会话。静态或无会话的实例仍绑定在挂载时的会话。
+    const glass = id === 'lizi-581-spatial-glass'
     const session = state?.session
+    const matches = glass ? view.matchesLiziSession ?? ((next?: number) => session === next) : undefined
     const active = () => !ended && visible() && owner() === doc && element.ownerDocument === doc &&
-      element.isConnected && (!mode || state?.mode === mode) && (!pinned || state?.session === session)
+      element.isConnected && (!mode || state?.mode === mode) && (!matches || matches(state?.session))
     const isPaused = () => !active() || paused() || !!view.isPaused?.()
     const audio = foliumAudio(() => isPaused() ? undefined : consume())
     const frames = new Map<Frame, Dispose>()
@@ -213,7 +215,7 @@ export function createFoliumHost(
     return {
       bind<T extends object>(context: T) {
         if (view.audio) Object.assign(context, { audio })
-        if (pinned || 'readLiziSong' in view) Object.assign(context, {
+        if (glass || 'readLiziSong' in view) Object.assign(context, {
           onLiziSignal(callback: Signal) {
             if (ended || closed) return
             signals.set(close, (at, redraw) => {

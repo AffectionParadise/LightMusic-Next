@@ -219,6 +219,9 @@ function Stage({ port }) {
         // 快速切换 A → B → A 可能在 B 挂载前打断加载。原画布仍有效，新选择也须单独确认。
         props.selection = selection
         const mode = props.mode = renderedMode
+        // 玻璃视窗的封面和频谱随已提交的播放会话交接。素材加载期间旧画布不能读取新会话的音频。
+        if (mode === 'mod:lizi-581-spatial-glass:stage' && !still && !exporting && session !== undefined)
+          props.glassPlayback = { session, coverUrl: props.coverUrl }
         foliumHost.configure({
           session, mode, paused: !!props.paused, staticMode: still,
           preview: !!props.isPreviewMode, exporting: !!exporting, frameLimit: Number(frameLimit) || 0

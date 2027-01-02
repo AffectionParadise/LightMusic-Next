@@ -368,6 +368,91 @@ it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-
       delayed()
       expect(draw.mock.lastCall?.[1]).toBe(2)
     }
+    // 传送门双画布实测墙钟相隔 79 毫秒，宿主单调时钟已满足 80 毫秒，实际收包相隔 79.4 毫秒。
+    now += 200
+    const at = now
+    dispatch({ sent: at, issuedAt: 2000, time: 4 })
+    now += 79.4
+    dispatch({ sent: at + 79, issuedAt: 2080, time: 4.08 })
+    expect(draw.mock.calls.slice(-2)).toEqual([[at, 4], [now, 4.08]])
+    // 反向误差也不能让不足 80 毫秒的发送取得连续补绘资格。
+    now += 79.8
+    dispatch({ sent: at + 159, issuedAt: 2159, time: 4.159 })
+    expect(draw.mock.lastCall?.[1]).toBe(4.08)
+    expect(timers.size).toBe(0)
+  }
+)
+
+it.each(['lizi-582-tunnel', 'lizi-614-portal', 'lizi-674-neon-alley', 'lizi-581-spatial-glass'])(
+  '%s 持续停绘时最多留一个 GPU 完成标记，恢复后只提交最新位置', async id => {
+    const code = await adapt(id + '/stage.mjs')
+    const html = JSON.parse(code.slice(code.indexOf('export default ') + 15).trim().replace(/;$/, '')) as string
+    const start = html.indexOf('var lastDraw = performance.now()')
+    const end = html.indexOf('if (position !== undefined) {', start)
+    const gl = {
+      SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, WAIT_FAILED: 3, isContextLost: vi.fn(() => false),
+      fenceSync: vi.fn<() => object | null>(() => ({})), clientWaitSync: vi.fn(() => 2),
+      flush: vi.fn(), deleteSync: vi.fn()
+    }
+    let now = 0
+    const draw = vi.fn(), request = vi.fn()
+    const events = new Map<string, () => void>()
+    const gate = html.match(/if \(ev\.source === parent && [^\n]+\) resetSignalBudget\(\);/)?.[0]
+    expect(gate).toBeTruthy()
+    const dispatch = runInNewContext(`${html.slice(start, end)} draw(now, position) }
+      type => {
+        const d = { type }, ev = { source: parent };
+        ${gate}
+        if (type === "frame") frame(performance.now());
+        if (type === "live") requestSignal({ sent: Date.now(), time: Date.now() / 1000 });
+      }`, {
+      draw, parent: {}, Date: { now: () => now }, performance: { now: () => now }, nowMs: () => now,
+      window: { performance: true }, requestAnimationFrame: request, renderer: { getContext: () => gl },
+      addEventListener: (type: string, fn: () => void) => events.set(type, fn)
+    })
+    const pulse = (ms: number, type = 'live') => { now += ms; dispatch(type) }
+    for (let i = 0; i < 10; i++) pulse(100)
+    expect(draw).toHaveBeenCalledTimes(10)
+    expect(gl.fenceSync).not.toHaveBeenCalled()
+    pulse(100)
+    const first = gl.fenceSync.mock.results[0].value
+    for (let i = 0; i < 15; i++) pulse(100)
+    expect(gl.clientWaitSync).toHaveBeenCalledTimes(15)
+    expect(gl.clientWaitSync).toHaveBeenLastCalledWith(first, 0, 0)
+    expect(draw).toHaveBeenCalledTimes(11)
+    expect(gl.flush).toHaveBeenCalledTimes(1)
+    gl.clientWaitSync.mockReturnValueOnce(4)
+    pulse(100)
+    expect(draw).toHaveBeenLastCalledWith(2700, 2.7)
+    expect(gl.deleteSync).toHaveBeenCalledWith(first)
+    expect(gl.flush).toHaveBeenCalledTimes(2)
+    expect(request).not.toHaveBeenCalled()
+    pulse(20, 'frame')
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(gl.deleteSync).toHaveBeenCalledTimes(2)
+    for (const type of ['tick', 'init', 'visibilitychange', 'pagehide', 'webglcontextlost']) {
+      pulse(120)
+      pulse(1000)
+      const sync = gl.fenceSync.mock.results.at(-1)?.value
+      if (events.has(type)) events.get(type)!()
+      else dispatch(type)
+      expect(gl.deleteSync).toHaveBeenLastCalledWith(sync)
+    }
+    gl.clientWaitSync.mockReturnValueOnce(gl.WAIT_FAILED)
+    pulse(120)
+    pulse(1000)
+    pulse(120)
+    const count = gl.fenceSync.mock.calls.length
+    pulse(120)
+    expect(gl.fenceSync).toHaveBeenCalledTimes(count)
+    expect(draw).toHaveBeenLastCalledWith(now, now / 1000)
+    pulse(20, 'frame')
+    gl.fenceSync.mockReturnValueOnce(null)
+    pulse(120)
+    pulse(1000)
+    pulse(120)
+    expect(gl.fenceSync).toHaveBeenCalledTimes(count + 1)
+    expect(draw).toHaveBeenLastCalledWith(now, now / 1000)
   }
 )
 

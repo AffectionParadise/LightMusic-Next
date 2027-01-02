@@ -2,9 +2,43 @@ import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 
 const observer = '../helpers/folium-observer.mjs'
-const { delayFirstSignal, installPaintDelay, observeEmbeddedDraws, observeStageDocument } = await import(observer)
+const { observeEmbeddedDraws, observeStageDocument } = await import(observer)
+const paint = '../helpers/folium-paint-delay.mjs'
+const { delayFirstSignal, installPaintDelay, simulateBusySignal } = await import(paint)
 const trace = '../helpers/folium-trace.mjs'
 const { captureCompositor, compareFoliumStalls, summarizeTrace, watchFoliumClocks } = await import(trace)
+
+it('繁忙注入只替换当前补绘首次成功的零等待查询，不覆盖原生繁忙、失败与正常帧', () => {
+  let result = 1
+  class Context {
+    ALREADY_SIGNALED = 1
+    TIMEOUT_EXPIRED = 2
+    CONDITION_SATISFIED = 3
+    clientWaitSync(_sync: object, _flags: number, _ms: number) { return result }
+  }
+  const gl = new Context()
+  const entry = { sent: 1100, simulatedBusy: false }
+  const delay = { forceBusy: true, elapsed: 0, arrivals: [] as (typeof entry)[] }
+  runInNewContext('(' + simulateBusySignal.toString() + ')()', {
+    WebGL2RenderingContext: Context, window: { paintDelay: delay }
+  })
+  const poll = (ms = 0) => gl.clientWaitSync({}, 0, ms)
+  expect(poll()).toBe(1)
+  delay.arrivals.push(entry)
+  expect(poll(1)).toBe(1)
+  result = 2
+  expect(poll()).toBe(2)
+  result = 4
+  expect(poll()).toBe(4)
+  expect(entry.simulatedBusy).toBe(false)
+  result = 3
+  expect(poll()).toBe(2)
+  expect(entry.simulatedBusy).toBe(true)
+  expect(poll()).toBe(3)
+  delay.forceBusy = true
+  delay.elapsed = 3847
+  expect(poll()).toBe(3)
+})
 
 it('起播诊断在记录首帧后才允许播放，追踪流推迟到测量完成后读取', async () => {
   const events: string[] = []
@@ -32,6 +66,50 @@ it('起播诊断在记录首帧后才允许播放，追踪流推迟到测量完�
   expect(events).toEqual(['Tracing.start', 'observe', 'play', 'Tracing.end'])
   expect(await read()).toMatchObject({ spanMs: 88, covered: false })
   expect(events.slice(4)).toEqual(['IO.read', 'IO.close', 'detach'])
+})
+
+it.each([
+  { mode: '--trace-whole', threshold: 100, gap: 315 },
+  { mode: '--trace-whole', threshold: 100, gap: 30 },
+  { mode: '--trace-stall', threshold: 350, gap: 854 },
+  { mode: '--trace-stall', threshold: 350, gap: 350 }
+])('整曲追踪 $mode 在 $gap 毫秒间隔后按阈值或自然结束封存', async ({ mode, threshold, gap }) => {
+  const triggered = gap > threshold
+  let complete!: (event: unknown) => void
+  const cdp = {
+    once(_: string, fn: typeof complete) { complete = fn },
+    send: async (name: string) => {
+      if (name === 'Tracing.end') complete({ stream: 'sample', dataLossOccurred: true })
+      if (name === 'IO.read') return {
+        eof: true, data: JSON.stringify({ traceEvents: [{ pid: 1, tid: 1, name: 'lm-folium-stop', ts: 1500000 }] })
+      }
+    },
+    detach() {}
+  }
+  let now = 0, marks = 0
+  let step!: (stamp: number) => void
+  const foliumTrace = { ended: [] as number[], lastTime: 0 }
+  const page = {
+    context: () => ({ newCDPSession: () => cdp }),
+    evaluate: (fn: () => void, options: object) => runInNewContext('(' + fn.toString() + ')(options)', {
+      options, window: { foliumTrace }, document: { hidden: false },
+      performance: { now: () => now, timeOrigin: 1000, mark() { marks++ } },
+      requestAnimationFrame(callback: typeof step) { step = callback }, cancelAnimationFrame() {},
+      setTimeout(_: () => void, ms: number) { expect(ms).toBe(211000) },
+      setInterval() {}, clearInterval() {}, clearTimeout() {}
+    })
+  }
+  const read = await captureCompositor(page, 193, mode, () => {
+    for (now = 100; now <= 1200; now += 100) step(now)
+    expect(marks).toBe(0)
+    now = 1200 + gap
+    if (!triggered) foliumTrace.ended.push(193)
+    step(now - 2)
+  })
+  expect(marks).toBe(1)
+  expect(await read()).toMatchObject({
+    triggered, threshold, spanMs: triggered ? gap : 1000, at: triggered ? 2200 : now, dataLossOccurred: true
+  })
 })
 
 it('整曲同时记录媒体、音频图和实际经过时间，预热轨和缓冲恢复不重置起点', () => {
@@ -134,6 +212,36 @@ it('同一子文档重复安装观测时沿用原有动画队列、绘制探针�
   expect(page.cancelAnimationFrame).toBe(cancelAnimationFrame)
   expect(Reflect.get(page, 'starTrace')).toBe(trace)
   expect(Context.prototype.drawArrays).toBe(draw)
+})
+
+it('补绘包排队超过有效期时单独统计抵达间隔和包龄，重新测量后清空', () => {
+  class Context { drawArrays() {} }
+  const parent = {}
+  const page = { parent, addEventListener(name: string, fn: (event: object) => void, capture: boolean) {
+    if (name === 'message' && capture) receive = fn
+  } }
+  let now = 0, receive!: (event: object) => void
+  runInNewContext('(' + observeEmbeddedDraws.toString() + ')()', {
+    location: { href: 'about:srcdoc' }, window: page, WebGL2RenderingContext: Context,
+    document: { hidden: false }, performance: { now: () => now, timeOrigin: 500 },
+    innerWidth: 800, innerHeight: 450, Date: { now: () => now + 500 }
+  })
+  const trace = Reflect.get(page, 'starTrace')
+  trace.reset()
+  const send = (sent: number) => receive({ source: parent,
+    data: { __c100: 1, type: 'live', payload: { lmRedraw: { sent } } } })
+  for (let n = 0; n < 17; n++) {
+    now += 120
+    send(500 + now)
+  }
+  now += 1761
+  send(500 + now - 1641)
+  expect(trace.finish()).toMatchObject({
+    signals: 18, expired: 1, peakAge: 1641, maxPacketGap: 1761,
+    packetStalls: [{ at: 2540, gap: 1761, age: 1641, signals: 18, hidden: false }]
+  })
+  trace.reset()
+  expect(trace.finish()).toMatchObject({ signals: 0, expired: 0, peakAge: 0, packetStalls: [] })
 })
 
 it.each([true, false])('停绘观测能跨过加载事件并只统计实际绘制，舞台先注册为 %s', async stageFirst => {
@@ -270,6 +378,8 @@ it('收包空洞横跨停绘时段时不能漏计，无头尾采样不推定覆�
   })
   expect(compareFoliumStalls(draws, []).rows[0]).toMatchObject({ covered: false, blocks: 0 })
   expect(compareFoliumStalls([{}], [80, 80, 237])).toEqual({ blocks: 3, max: 157, over100: 1, rows: [] })
+  expect(compareFoliumStalls([{ packetStalls: [{ at: 160, gap: 1761 }] }], [100, 160, 500, 1800, 1921]).rows)
+    .toEqual([{ side: 0, key: 'packetStalls', at: 160, gap: 1761, covered: true, blocks: 3, max: 1300, overlapMs: 1761 }])
 })
 
 it('合成诊断只统计目标渲染进程的完整事件，提交等待按实际交叠裁剪，交换链独立统计', () => {
@@ -308,6 +418,44 @@ it('合成线程的任务不能记到窗口主线程，截断点只统计主线�
   expect(summary.phases.mainTask).toEqual({ count: 1, maxMs: 5 })
 })
 
+it('使用进程和线程元数据拆分主线程、合成、显示调度和显卡任务，不混入其他窗口的合成耗时', () => {
+  const marker = { pid: 4, tid: 22, name: 'lm-folium-stop', ts: 150000 }
+  const thread = (pid: number, tid: number, name: string) =>
+    ({ pid, tid, name: 'thread_name', ph: 'M', args: { name } })
+  const task = { pid: 4, tid: 22, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 85000, dur: 20000 }
+  const summary = summarizeTrace([
+    marker, task, { ...task, tid: 23, dur: 35000 }, { ...task, pid: 8, tid: 23, dur: 50000 },
+    { ...task, pid: 5, tid: 26, dur: 18000 }, { ...task, pid: 5, tid: 27, dur: 32000 },
+    { ...task, pid: 5, tid: 26, ts: 120000, name: 'DisplayScheduler::BeginFrame' },
+    { ...task, tid: 23, ts: 109000, name: 'LayerTreeHostImpl::ActivateSyncTree' },
+    thread(4, 23, 'Compositor'), thread(5, 26, 'VizCompositorThread'), thread(5, 27, 'CrGpuMain'),
+    thread(8, 23, 'Compositor')
+  ], 50)
+  expect(summary.phases).toEqual({
+    mainTask: { count: 1, maxMs: 5 }, compositorTask: { count: 1, maxMs: 20 }, activate: { count: 1, maxMs: 20 }
+  })
+  expect(summary.display).toEqual({
+    gpuTask: { count: 1, maxMs: 17 }, vizTask: { count: 1, maxMs: 3 }, viz: { count: 1, maxMs: 20 }
+  })
+  expect(summary.cadence).toMatchObject({ activate: 41, viz: 30 })
+})
+
+it('仅展开与窗口重叠最长的显卡主线程任务，分开记录完整耗时和嵌套调用的交集', () => {
+  const stop = { pid: 1, tid: 2, name: 'lm-folium-stop', ts: 800000 }
+  const gpu = { pid: 5, tid: 7, name: 'thread_name', ph: 'M', args: { name: 'CrGpuMain' } }
+  const task = { pid: 5, tid: 7, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 210000, dur: 610000, tdur: 4000 }
+  const sub = { ...task, name: 'CommandBufferStub::OnAsyncFlush', ts: 216000, dur: 600000 }
+  const other = { ...task, ts: 100000, dur: 110000 }
+  const summary = summarizeTrace([
+    stop, other, sub, task, gpu, { ...sub, name: 'WebGL', ts: 220000, dur: 300000 },
+    { ...sub, name: 'WebGL', tid: 8 }, { ...sub, pid: 8, name: 'GLContextEGL::MakeCurrent' },
+    { ...other, name: 'GpuChannel::CreateCommandBuffer' }, { ...sub, name: 'private' }
+  ], 600)
+  expect(summary.display.gpuTask).toEqual({ count: 2, maxMs: 590 })
+  expect(summary.gpu).toEqual({ fromMs: 10, wholeMs: 610, wholeThreadMs: 4, steps: { flush: 584, webgl: 300 } })
+  expect(summarizeTrace([stop, gpu, other], 600).gpu).toBeUndefined()
+})
+
 it('线程耗时匹配最长相交任务，窗口边界以外的运行时间不计入', () => {
   const stop = { pid: 4, tid: 22, name: 'lm-folium-stop', ts: 150000 }
   const task = { pid: 4, tid: 22, name: 'ThreadControllerImpl::RunTask', ph: 'X', ts: 110000, dur: 18000, tdur: 200 }
@@ -326,4 +474,28 @@ it('同进程工作线程的计时器、脚本与垃圾回收不能填补窗口�
   expect(summary.phases).toEqual({ timer: { count: 1, maxMs: 2 }, impl: { count: 1, maxMs: 22 } })
   expect(summary.cadence.timer).toBe(50)
   expect(summary.cadence.impl).toBe(25)
+})
+
+it('只配对停止标记所在主线程的消息，环形覆盖、跨线程和乱序交付不会虚增等待', () => {
+  const marker = { pid: 4, tid: 22, name: 'lm-folium-stop', ts: 250000 }
+  const post = (traceId: string, ts: number) => ({
+    ...marker, name: 'SchedulePostMessage', ph: 'I', ts, args: { data: { traceId, stackTrace: 'private' } }
+  })
+  const handle = (traceId: string, ts: number) => ({
+    ...post(traceId, ts), name: 'HandlePostMessage', ph: 'X', dur: 10000
+  })
+  const events = [
+    marker, handle('9007199254740993', 220250), post('9007199254740992', 120000),
+    post('9007199254740993', 50000), handle('9007199254740992', 220000),
+    post('old', 49999), handle('old', 210000), post('later', 170000), handle('later', 250000),
+    { ...handle('later', 201000), tid: 33 }, { ...post('old', 70000), pid: 5 },
+    post('invalid', 204000), handle('invalid', 190000)
+  ]
+  const summary = summarizeTrace(events, 200)
+  expect(summary.messages).toEqual({ scheduled: 4, handled: 4, paired: 2, maxMs: 170.25, over100: 1 })
+  expect(JSON.stringify(summary)).not.toMatch(/9007199254|private/)
+  expect(summarizeTrace([marker], 200).messages).toBeUndefined()
+  expect(summarizeTrace([marker, handle('unmatched', 180000)], 200).messages)
+    .toEqual({ scheduled: 0, handled: 1, paired: 0, maxMs: null, over100: 0 })
+  expect(summarizeTrace([marker, post('same', 180000), handle('same', 180000)], 200).messages.maxMs).toBe(0)
 })
