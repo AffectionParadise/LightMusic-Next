@@ -2,7 +2,8 @@ import { waitForMiniReady } from '../helpers/mini-ready.mjs'
 import { recommendationTab } from './recommendation-tab.mjs'
 import assert from 'node:assert/strict'
 import { globSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { alignedPicker, pickerPreviews } from '../helpers/picker.mjs'
 import { stableHintWindow } from './tooltip-displays.mjs'
 
@@ -705,9 +706,15 @@ export async function testForms({ app, w, send, read, snap, click, scale }) {
     await $('.search-type select').selectOption(kind)
     Object.assign(icons, await readIcons())
   }
-  // 按本次构建实际存在的音源清单逐一核对，既要发现漏项，也要发现重复图标。
-  const providers = globSync('*/manifest.ts', { cwd: 'src/services/sources' })
-    .map(file => basename(dirname(file)).toUpperCase())
+  // 旧曲目仍需要隐藏的适配器。按清单逐个核对可选项和隐藏项，另查图标是否重复。
+  const sourceRoot = resolve('src/services/sources')
+  const providers = []
+  for (const file of globSync('*/manifest.ts', { cwd: sourceRoot })) {
+    const { default: manifest } = await import(pathToFileURL(resolve(sourceRoot, file)).href)
+    const id = basename(dirname(file)).toUpperCase()
+    if (manifest.selectable === false) assert.equal(icons[id], undefined, id)
+    else providers.push(id)
+  }
   assert.deepEqual(Object.keys(icons).sort(), ['ALL', ...providers].sort())
   assert.equal(new Set(Object.values(icons)).size, providers.length + 1)
   for (const [id, icon] of Object.entries(icons)) assert.match(icon, /^url\(/, id)

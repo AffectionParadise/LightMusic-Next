@@ -113,8 +113,22 @@ export async function testComponents({ app, w, send, read, snap, click }) {
   await enterToolbar()
   await desk.locator('[data-tip*="放大字号"]').click()
   await wait(async () => (await window.light.initial()).prefs.deskSize === 34)
-  await desk.locator('[data-tip*="恢复默认字号"]').click()
-  await desk.locator('[data-tip*="显示选项"]').click()
+  // 调整字号也会改变阅读区和原生窗口的高度。每轮只移动一次，从新阅读区进入工具栏，
+  // 确认当前字号已经显示，移入和点击共用原点击时限。
+  const afterFontResize = async (size, action) => {
+    const until = performance.now() + 3500
+    const remaining = () => ({ timeout: Math.max(1, until - performance.now()) })
+    await desk.waitForFunction(({ size, strip }) => {
+      const reading = document.querySelector('.desk-reading')
+      const reset = document.querySelector('[data-tip*="恢复默认字号"]')
+      return reset?.textContent.trim() === String(size) && innerHeight === reading.offsetHeight + strip
+    }, { size, strip: deskReserve(process.platform) }, remaining())
+    await desk.locator('.desk-reading').hover(remaining())
+    await desk.locator('.desktop.editing').waitFor(remaining())
+    await desk.locator(action).click(remaining())
+  }
+  await afterFontResize(34, '[data-tip*="恢复默认字号"]')
+  await afterFontResize(32, '[data-tip*="显示选项"]')
   await waitForStrip(deskPanel)
   // 扩窗后原按钮的屏幕坐标可能已经落在工具区外。沿新工具栏移入菜单，整个动作共用原时限。
   const until = performance.now() + 3500

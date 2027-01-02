@@ -10,9 +10,10 @@ if (!process.argv[2]) throw Error('请提供第二个独立工作副本的目录
 const options = process.argv.slice(3)
 const trayIndex = options.findIndex(option => option.startsWith('--tray='))
 const tray = trayIndex < 0 ? undefined : realpathSync(options.splice(trayIndex, 1)[0].slice('--tray='.length))
-if (options.some(option => !['--lyrics', '--maxWorkers=2'].includes(option))) throw Error('未知并发选项')
+if (options.some(option => !['--lyrics', '--maxWorkers=2', '--maxWorkers=3'].includes(option))) throw Error('未知并发选项')
 const lyrics = options.includes('--lyrics')
-const workers = options.filter(option => option === '--maxWorkers=2')
+const workers = options.filter(option => option.startsWith('--maxWorkers='))
+if (workers.length > 1) throw Error('只能指定一次全量并发数')
 console.log('全量并发', workers[0] ?? '使用项目默认值', '含歌词窗口', lyrics)
 const roots = [realpathSync('.'), realpathSync(process.argv[2])]
 if (tray) roots.push(tray)
@@ -108,10 +109,14 @@ async function suite(args, i) {
   let first, last
   const interval = await run(label, roots[i], args, line => {
     if (/^(Test Files|Tests |Duration )/.test(line)) console.log(label, line)
-    if (line.startsWith('VP9 分段 ')) console.log(label, line)
+    if (/^(VP9 分段 |直接导入 |辅助导入 )/.test(line)) console.log(label, line)
     const time = line.match(/ (\d+)ms$/)?.[1]
     if (!time) return
     const sample = { at: elapsed(), ms: Number(time) }
+    // 单独记录曾发生超时的两条路径，输出抵达时间不作为下载或解码的开始时间。
+    if (line.includes('下载恢复时重新核实原 HQ，仍然降档 ')) console.log(label, '原 HQ 恢复后仍降档', line.startsWith('✓') ? '通过' : '未通过', sample)
+    if (line.includes('reports both detected and mismatched caption families from the local corpus '))
+      console.log(label, '字幕语料', line.startsWith('✓') ? '通过' : '未通过', sample)
     if (first === undefined) {
       first = sample.at
       active[i].resolve(true)
