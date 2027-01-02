@@ -31,13 +31,14 @@ function packet(data) {
   try { return JSON.parse(data.toString()) } catch { return undefined }
 }
 
-// 只记录两个历史失败步骤的按下和松开，不保留键值、文本、坐标或协议标识。
+// 只记录历史失败步骤的按下和松开，不保留键值、文本、坐标或协议标识。
 function inputAction(phase, method, message) {
   if (method === 'Input.dispatchKeyEvent' && phase === 'space-eExtra') {
     const action = packet(message)?.params?.type
     if (['rawKeyDown', 'keyDown', 'keyUp'].includes(action)) return action
   }
-  if (method === 'Input.dispatchMouseEvent' && /^matrix-\d+x\d+-[\d.]+-(Easy|Pro|Mobile)$/.test(phase)) {
+  if (method === 'Input.dispatchMouseEvent' &&
+      (phase === 'shot-close' || /^matrix-\d+x\d+-[\d.]+-(Easy|Pro|Mobile)$/.test(phase))) {
     const action = packet(message)?.params?.type
     if (['mousePressed', 'mouseReleased'].includes(action)) return action
   }
@@ -46,6 +47,7 @@ function inputAction(phase, method, message) {
 // 只在追踪模式保留尚未完成的命令头。最后发出的命令可能早已收到回复，不能用它推断阻塞点。
 function watchCommands(ws, { phase, report }) {
   const targets = new Map(), retired = new Map(), pending = new Map()
+  const recent = []
   let inputs = 0
   let sent = 0, replies = 0, evicted = 0, peak = 0, lastReply, receivedAt
   // Target 事件可能由父会话转发。只在关闭与崩溃时查找当前目标，不能把父页面当成出错的子帧。
@@ -104,6 +106,13 @@ function watchCommands(ws, { phase, report }) {
     replies++
     lastReply = request.method
     receivedAt = performance.now()
+    if (request.step) request.step.reply = receivedAt
+    // 一次点击包含多次跨帧检查。早期耗时的定位可能已离开最近步骤，迟到的回复也要关联原来的动作。
+    if (receivedAt - request.at >= 500 &&
+        (request.phase === 'shot-close' || request.phase === 'space-eExtra' || request.phase.startsWith('matrix-'))) {
+      report({ event: 'slow-reply', requestPhase: request.phase, method: request.method,
+        target: request.target?.type, replyMs: Math.round(receivedAt - request.at) })
+    }
     if (request.input) {
       const reply = packet(data)
       const result = reply?.error ? 'error' : reply?.result ? 'ok' : 'unknown'
@@ -136,6 +145,10 @@ function watchCommands(ws, { phase, report }) {
       evicted++
     }
     const request = { phase: phase(), method, target, at: performance.now() }
+    // 只保留最近的协议步骤。等待定位时最后一个已回复的命令与仍在途的命令同样重要。
+    request.step = { at: request.at, phase: request.phase, method, target: target?.type }
+    if (recent.length === 16) recent.shift()
+    recent.push(request.step)
     const action = inputAction(request.phase, method, message)
     if (action) {
       // 这里在原 send 之前，只能说明驱动已发起调用。是否送达由编辑器和协议回复独立确认。
@@ -156,6 +169,13 @@ function watchCommands(ws, { phase, report }) {
     return { sent, replies, evicted, peak, pending: pending.size, detached, oldest, lastReply,
       replyAgeMs: receivedAt === undefined ? undefined : Math.round(now - receivedAt) }
   }
+  function steps() {
+    const now = performance.now()
+    return recent.map(({ at, reply, method, phase, target }) => ({
+      phase, method, target, ageMs: Math.round(now - at),
+      replyMs: reply === undefined ? undefined : Math.round(reply - at)
+    }))
+  }
   ws.on('message', receive)
   ws.once('close', () => {
     ws.off('message', receive)
@@ -163,7 +183,7 @@ function watchCommands(ws, { phase, report }) {
     retired.clear()
     pending.clear()
   })
-  return { remember, snapshot }
+  return { remember, snapshot, steps }
 }
 
 export function watchPvSocket(socket, record, trace) {
@@ -198,7 +218,10 @@ export function watchPvSocket(socket, record, trace) {
     ws._receiver.prependOnceListener('error', error => emit('protocol-error', errorCode(error)))
     // 只有 close 事件时也必须先拍下待回复队列，再释放记录。
     ws.once('close', code => emit('ws-closed', code))
-    if (trace) commands = watchCommands(ws, trace)
+    if (trace) {
+      commands = watchCommands(ws, trace)
+      trace.observeSteps?.(commands.steps)
+    }
     observe(ws, 'close', code => emit('client-close', code, caller()))
     observe(ws, 'terminate', () => emit('client-terminate', undefined, caller()))
     observe(ws, 'send', message => {
@@ -238,6 +261,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
   let requestTime, earlyQuit
   let intent, accepted, willQuit, jsExit, launcherEnd, browserEnd, stderrEnd, windowClose, failure
   let pageDetached, pageClosed, contextClosed, pageCrashed, closeCommand
+  let steps, closeStarted
   const ended = {}
   let ambiguous = false, explicit = false, mainClosed = false
   function point() {
@@ -255,6 +279,7 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if (seen.has(side)) ambiguous = true
       const trace = verbose && side === 'renderer' && {
         phase: () => phase,
+        observeSteps(read) { steps = read },
         report(detail) {
           // 页面会话可能先于整个调试连接消失。子帧卸载和子帧崩溃都不能算整页中断。
           if (detail.event === 'page-detached') pageDetached ??= point()
@@ -345,6 +370,16 @@ export function pvTransport(verbose, output = line => console.log('PV-WIRE', JSO
       if (verbose && next === 'diagnosis' && !failure) {
         failure = point()
         report('driver', { event: 'first-failure' })
+        // 诊断本身也会向页面发请求。在读状态或截图之前记录首错时的协议现场。
+        if (!ambiguous && steps) report('driver', { event: 'failure-steps', steps: steps() })
+      }
+      if (verbose && next === 'shot-close') closeStarted = performance.now()
+      if (verbose && phase === 'shot-close' && closeStarted !== undefined) {
+        const ms = Math.round(performance.now() - closeStarted)
+        report('driver', { event: 'shot-close-result', durationMs: ms, completed: next === 'shot-return' })
+        if (ms >= 500 && !failure && !ambiguous && steps)
+          report('driver', { event: 'shot-close-steps', steps: steps().filter(row => row.phase === phase) })
+        closeStarted = undefined
       }
       phase = next
       if (verbose) report('driver', { event: next })

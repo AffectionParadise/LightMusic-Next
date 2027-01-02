@@ -85,18 +85,23 @@ async function inspectCards(cards, count) {
   return data
 }
 
-async function inspectShot({ frame, w, shot, settle, en }) {
+async function inspectShot({ frame, w, shot, settle, en, wire }) {
   if (en) assert.doesNotMatch(await frame.locator('#cutInfo').innerText(), /\p{Script=Han}/u)
   const trigger = frame.locator('#cutInfo button[data-g=layout]')
+  wire.mark('shot-open')
   await trigger.click()
   const chooser = frame.locator('#cutPick')
   await settle(chooser)
   assert.ok(await atFocus(chooser.locator('.tcard.is-on')))
   const cards = chooser.locator('#cutPickGrid .tcard')
   console.log('镜头手法卡', await inspectCards(cards, 364))
+  wire.mark('shot-capture')
   await shot('redesign-shot')
+  wire.mark('shot-close')
   await frame.locator('#cutPickClose').click()
+  wire.mark('shot-return')
   assert.ok(await chooser.isHidden())
+  assert.equal(await cards.count(), 0)
   assert.ok(await atFocus(trigger))
   await w.keyboard.press('Tab')
   assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutInfo button[data-g=enter]')))

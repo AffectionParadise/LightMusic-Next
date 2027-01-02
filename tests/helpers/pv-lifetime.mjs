@@ -70,7 +70,7 @@ export async function observePvWindow(win, page, wire) {
     b.webContents.once('destroyed', () => note('web-destroyed'))
     // 主进程直接接收子帧的固定事件标签。渲染调试连接断开时仍有机会核验输入是否到达。
     b.webContents.on('console-message', ({ message }) => {
-      const hit = /^PV-INPUT (eExtra|modeEasy|modePro|modeMobile) (keydown|keyup|mousedown|mouseup|click|change)( on| off)?$/.exec(message)
+      const hit = /^PV-INPUT (eExtra|modeEasy|modePro|modeMobile|cutPickClose) (keydown|keyup|mousedown|mouseup|click|change)( on| off)?$/.exec(message)
       if (hit) note('input ' + hit[1] + ' ' + hit[2] + (hit[3] ?? ''))
     })
   })
@@ -87,7 +87,7 @@ export async function observePvInput(frame) {
   await frame.evaluate(() => {
     const observe = event => {
       if (!event.isTrusted) return
-      const target = event.target?.closest?.('#eExtra,#modeEasy,#modePro,#modeMobile')
+      const target = event.target?.closest?.('#eExtra,#modeEasy,#modePro,#modeMobile,#cutPickClose')
       if (!target || (event.type.startsWith('key') && event.code !== 'Space')) return
       const state = event.type === 'change' && target.id === 'eExtra' ? (target.checked ? ' on' : ' off') : ''
       console.info('PV-INPUT ' + target.id + ' ' + event.type + state)

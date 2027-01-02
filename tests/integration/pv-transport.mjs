@@ -190,6 +190,49 @@ test('区分按下、松开和乱序回复，无关按键、坐标和错误内�
   assert.doesNotMatch(JSON.stringify(log), /不记录|918273/)
 })
 
+test('关闭镜头手法超时时按首错冻结最近步骤，区分已回复的定位与仍在途的按下', async t => {
+  const { wire, renderer: { client, peer }, log } = await fixture(t)
+  wire.mark('shot-close')
+  for (let id = 1; id <= 18; id++) {
+    await transfer(client, peer, { id, method: 'DOM.getContentQuads', params: { nodeId: 738214 } })
+    await transfer(peer, client, { id, result: { quads: [] } })
+  }
+  await transfer(client, peer, { id: 19, method: 'Input.dispatchMouseEvent', params: { type: 'mousePressed', x: 738214 } })
+  wire.mark('diagnosis')
+  await transfer(peer, client, { id: 19, result: {} })
+  await transfer(client, peer, { id: 20, method: 'Runtime.callFunctionOn', params: { functionDeclaration: '不记录内容' } })
+  wire.mark('diagnosis')
+  const failures = log.filter(e => e.event === 'failure-steps')
+  assert.equal(failures.length, 1)
+  const { steps } = failures[0]
+  assert.equal(steps.length, 16)
+  assert.ok(steps.every(e => e.phase === 'shot-close' && e.ageMs >= 0))
+  assert.ok(steps.slice(0, -1).every(e => e.method === 'DOM.getContentQuads' && e.replyMs >= 0))
+  assert.equal(steps.at(-1).method, 'Input.dispatchMouseEvent')
+  assert.equal(steps.at(-1).replyMs, undefined)
+  assert.equal(log.find(e => e.event === 'shot-close-result').completed, false)
+  assert.equal(log.find(e => e.event === 'input-reply').requestPhase, 'shot-close')
+  assert.doesNotMatch(JSON.stringify(log), /738214|不记录内容/)
+})
+
+test('关闭镜头手法与普通移动分开记录，断流后仍保留失败前的步骤', async t => {
+  const { wire, renderer: { client, peer, closed }, log } = await fixture(t)
+  wire.mark('shot-close')
+  for (const [id, type] of [[1, 'mouseMoved'], [2, 'mousePressed'], [3, 'mouseReleased']]) {
+    await transfer(client, peer, { id, method: 'Input.dispatchMouseEvent', params: { type } })
+    await transfer(peer, client, { id, result: {} })
+  }
+  wire.mark('shot-return')
+  assert.deepEqual(log.filter(e => e.event === 'input-call').map(e => e.action), ['mousePressed', 'mouseReleased'])
+  assert.equal(log.find(e => e.event === 'shot-close-result').completed, true)
+  client.terminate()
+  await closed
+  wire.mark('diagnosis')
+  const { steps } = log.find(e => e.event === 'failure-steps')
+  assert.equal(steps.length, 3)
+  assert.ok(steps.every(e => e.replyMs >= 0))
+})
+
 test('主页面会话报告子帧关闭与崩溃时按目标归属，卸载后不借用上层会话', async t => {
   const { wire, renderer: { client, peer }, log } = await fixture(t)
   for (const type of ['page', 'iframe']) {
