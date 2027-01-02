@@ -168,7 +168,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
           save(false)
         }}
       >
-        <ListViewport en={en} className="music-smart">
+        <ListViewport en={en} returnDock="toolbar" className="music-smart">
           <ListViewport en={en} className="smart-library music-body">
             <h3>{tr('快速打开', 'Quick picks')}</h3>
             <div className="smart-presets">
@@ -301,7 +301,7 @@ function SmartEditor({ music: m, en, reset, search, query, send, rows: currentRo
               </small>
             </div>
           </ListViewport>
-          <ListViewport en={en} className="music-body smart-edit">
+          <ListViewport en={en} returnDock="toolbar" className="music-body smart-edit">
             <div className="smart-heading">
               <h3>
                 {editing >= 0

@@ -50,7 +50,7 @@ try {
           // 分轨开关跟随说明按钮。分别量取控件间距与整行到卡片边缘的留白。
           const edge = row.getBoundingClientRect().right
           points.push([
-            r.right, back?.getBoundingClientRect().left - Math.max(edge, r.right),
+            r.right, row.closest('.pref-page').getBoundingClientRect().top - back?.getBoundingClientRect().bottom,
             card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).borderRightWidth) - edge,
             r.left - help.getBoundingClientRect().right
           ])
@@ -78,26 +78,23 @@ try {
       assert.equal(await stems.isChecked(), enabled)
       assert.ok(samples.length > 1 && shift < 1, 'switch shifted horizontally')
       assert.ok(samples.every(point => point[3] >= 4 && point[3] <= 12), 'switch detached from help button')
-      assert.ok(inset <= 32, 'unexpected empty column')
+      assert.ok(inset <= 19, 'unexpected empty column')
       assert.ok(gap >= 3, 'return button overlaps the switch focus ring')
       if (!enabled) continue
-      // 对齐回顶和清空按钮的中心线，再通过真实指针验证命中与焦点。
+      // 顶部工具位不得侵入内容区。将原先被遮住的清空按钮滚到可视区下沿，检查点击与焦点。
       await mirror.locator('summary').click()
       const url = mirror.locator('input')
       await url.fill('https://example.org/')
       await mirror.evaluate(el => Promise.all(el.getAnimations({ subtree: true })
         .filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))))
       const clear = mirror.locator('.field-clear')
-      await clear.evaluate(el => {
-        const list = el.closest('.pref-page')
-        const button = list.nextElementSibling.querySelector('.back-to-top').getBoundingClientRect()
-        const rect = el.getBoundingClientRect()
-        list.scrollTop += rect.y + rect.height / 2 - button.y - button.height / 2
-      })
+      await clear.evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }))
       await frame()
       const a = await clear.boundingBox()
       const b = await top.boundingBox()
-      assert.ok(a.x + a.width <= b.x && Math.abs(a.y + a.height / 2 - b.y - b.height / 2) <= 1)
+      const region = await page.boundingBox()
+      assert.ok(b.y + b.height <= region.y + 1 && a.y >= region.y && a.y + a.height <= region.y + region.height + 1)
+      assert.ok(a.x + a.width <= region.x + region.width)
       await clear.click()
       assert.ok(await url.evaluate(el => !el.value && el === document.activeElement))
       await center()

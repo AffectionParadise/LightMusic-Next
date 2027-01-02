@@ -130,10 +130,11 @@
 .smart-edit.music-body {
   padding: 18px 24px;
 }
-/* 展开筛选前后保留同一列宽度。表单只留按钮和焦点环的横向宽度，不复用纵向末行占位。 */
+.music-smart-dialog .list-return-slot {
+  margin-inline-start: auto;
+}
 .music-smart .smart-edit.music-body {
   scrollbar-gutter: stable;
-  padding-inline-end: max(18px, var(--smart-return-width, var(--return-width)));
 }
 .smart-heading h3 {
   font-size: 16px;
@@ -174,15 +175,11 @@
 }
 @media (max-width: 720px) {
   .music-smart {
-    --smart-return-width: var(--return-width);
     scrollbar-gutter: stable;
     grid-template-columns: minmax(0, 1fr);
     display: block;
     overflow: auto;
     overscroll-behavior: contain;
-  }
-  .music-smart[data-return-short][data-return-space] {
-    --smart-return-width: 0px;
   }
   .music-smart .smart-edit.music-body {
     scrollbar-gutter: auto;

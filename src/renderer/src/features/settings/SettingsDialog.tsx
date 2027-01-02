@@ -334,6 +334,7 @@ export function SettingsDialog({
       </ListViewport>
 
       <div className="end" data-live={cn('更改即时生效', 'Changes apply immediately')}>
+        <span className="list-return-slot" aria-hidden />
         <RevertSettings
           en={en}
           close={close}

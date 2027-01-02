@@ -52,6 +52,7 @@ export function MusicDialog({
       >
         <div className="music-title">
           <h2>{title}</h2>
+          {cls === 'music-smart-dialog' && <span className="list-return-slot" aria-hidden />}
           <Btn title={en ? 'Close' : '关闭'} click={close}>
             <Icon name="close" />
           </Btn>

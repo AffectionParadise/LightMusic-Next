@@ -135,7 +135,7 @@ export function Options({
         <ThemeBrowser {...sharedParts} {...{ dialog, theme, themePreview, preview, close }} />
       ) : (
         <>
-          <ListViewport en={en} className="body">
+          <ListViewport en={en} className="body" returnDock={kind === 'background' || kind === 'spectrum' ? 'toolbar' : undefined}>
             {kind === 'lyricFile' && (
               <LyricFileViewer
                 key={JSON.stringify([s.session, s.lines.length, s.lyricFormat, s.loadingLyrics])}

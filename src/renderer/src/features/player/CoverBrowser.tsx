@@ -403,10 +403,13 @@ export function CoverBrowser({ s, en, send, open, time, actions, credits, rememb
               </button>
             )}
           </div>
-          <button ref={indexButton} className="btn wall-index-toggle" aria-expanded={indexOpen}
-            onClick={() => setIndexOpen(!indexOpen)}>
-            <Icon name="wallIndex" size={17} />{indexLabel}
-          </button>
+          <div className="wall-index-tools">
+            <span className="list-return-slot" aria-hidden />
+            <button ref={indexButton} className="btn wall-index-toggle" aria-expanded={indexOpen}
+              onClick={() => setIndexOpen(!indexOpen)}>
+              <Icon name="wallIndex" size={17} />{indexLabel}
+            </button>
+          </div>
         </div>
       </div>
       <div className="wall-body">

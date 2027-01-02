@@ -90,7 +90,7 @@ export const Wall = memo(function Wall({
   context: (m: CoverAction) => void
 } & ReturnType<typeof useWallTracks>) {
   const viewport = useRef<HTMLDivElement>(null)
-  const [{ width, height, font }, resize] = useState({ width: 0, height: 0, font: 14 })
+  const [{ width, height, font, toolbar }, resize] = useState({ width: 0, height: 0, font: 14, toolbar: true })
   const p = s.prefs
   const bravais = p.wallSuite === 'bravais'
   const lattice = p.wallSuite === 'radio' || p.wallSuite === 'poster'
@@ -105,7 +105,9 @@ export const Wall = memo(function Wall({
       // 虚拟视口高于外层滚动区时，就近滚动无法露出两端，按未遮挡区域设定高度。
       if (frame?.clientHeight) el.style.maxBlockSize = frame.clientHeight + 'px'
       if (el.clientWidth) resize({
-        width: el.clientWidth, height: el.clientHeight, font: parseFloat(getComputedStyle(el).fontSize)
+        width: el.clientWidth, height: el.clientHeight, font: parseFloat(getComputedStyle(el).fontSize),
+        // 极矮窗口中工具栏会随外层页面滚出视口，只有这时才需要在网格内停靠。
+        toolbar: !frame || frame.scrollHeight <= frame.clientHeight + 1
       })
     }
     const observer = new ResizeObserver(measure)
@@ -217,7 +219,7 @@ export const Wall = memo(function Wall({
     <ListViewport
       en={en}
       enabled={width > 0 && !loop}
-      returnDock={height < 2 * maxCell ? 'side' : undefined}
+      returnDock={toolbar ? 'toolbar' : height < 2 * maxCell ? 'side' : undefined}
       contentHeight={contentHeight}
       onManualScroll={manualScroll}
       ref={viewport}

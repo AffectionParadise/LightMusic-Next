@@ -333,10 +333,6 @@
   gap: 8px;
   color: var(--st-t1);
 }
-/* 滚动或切换缩放后，着色词语的清空键也要避开回顶按钮的点击区。 */
-.lm-inspector[data-return-space] .lm-tune-words {
-  padding-inline-end: max(15px, var(--return-space));
-}
 .lm-word-input {
   position: relative;
   display: flex;

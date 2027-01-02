@@ -196,7 +196,7 @@
     padding-inline: 5px;
   }
   .settings .pref-card > .navigation-row {
-    gap: 4px;
+    gap: 8px;
     line-height: 1.3;
     padding-block: 4px;
   }
@@ -231,6 +231,14 @@
     padding-top: 3px;
   }
 }
+/* 分类和内容分别使用同侧的固定工具位，不占用搜索框和滚动区。 */
+.settings .pref-side {
+  --return-anchor: --category-return;
+}
+.settings .dialog > .end > .list-return-slot {
+  anchor-name: --category-return;
+  order: -1;
+}
 @media (max-width: 530px) {
   /* 匹配主窗口图标栏，实时调整尺寸时搜索仍置于标题和关闭按钮之间。 */
   .settings .dialog > .row > .grow {
@@ -253,24 +261,6 @@
   .settings .pref-grid nav button > span {
     display: none;
   }
-  /* 单列图标没有可供悬浮的行尾。把列表原有的末尾占位移到滚动区外，回顶按钮显隐不挤动分类。 */
-  .settings .pref-side nav[data-return-space] {
-    margin-block-end: var(--return-space);
-  }
-  .settings .pref-side nav[data-return-space]::after {
-    content: none;
-  }
-  .settings .pref-side nav[data-return-space] :focus-visible {
-    scroll-margin-bottom: 0;
-  }
-  .settings .pref-side nav[data-return-space] + .list-return {
-    /* 分类图标下方是独立停靠位，退场时仍由同一列接收滚轮。 */
-    width: var(--return-size);
-    height: var(--return-size);
-    pointer-events: auto;
-    top: calc(anchor(bottom) + 10px);
-    bottom: auto;
-  }
   .settings .pref-category {
     padding: 0;
     margin: 7px;
@@ -290,6 +280,10 @@
   }
   .settings .dialog > .end::before {
     flex-basis: 100%;
+  }
+  .settings .dialog > .end > .list-return-slot {
+    order: 0;
+    margin-right: auto;
   }
   .settings .font-choices,
   .settings .graphics-presets,

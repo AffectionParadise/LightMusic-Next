@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkReturnGeometry } from './list-return.mjs'
 
 // 可见性不能只看弹层边框。缩放时焦点可以还在原按钮上，但按钮已在几屏之外。
 async function checkTarget(target, label, focused = true) {
@@ -24,6 +25,28 @@ export async function checkCompactDialogs({ app, w, win, open, zoom, label, fram
     await open('')
     await w.locator('.backdrop').waitFor({ state: 'hidden' })
   }
+  // 极矮窗口中不能用挤掉第一行来换取标题按钮的空间。
+  await open('queue')
+  const queue = w.locator('.queue-panel .queue-list')
+  // 上一语言的队列检查停在列表底部，复用窗口时先回到实际第一项。
+  await queue.evaluate(el => { el.scrollTop = 0 })
+  const first = queue.locator('.queue-entry[data-index="0"]')
+  await first.waitFor()
+  await frame()
+  const insets = await first.evaluate(row => {
+    const r = row.getBoundingClientRect()
+    const bounds = row.closest('.queue-list').getBoundingClientRect()
+    return [r.top - bounds.top, bounds.bottom - r.bottom]
+  })
+  assert.ok(insets.every(n => n >= -1), label + ' queue first entry ' + JSON.stringify(insets))
+  await queue.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await w.locator('.queue-panel .back-to-top').waitFor()
+  await frame()
+  const metrics = await checkReturnGeometry(queue, 'queue first and last')
+  assert.ok(metrics.clear && Math.abs(metrics.bounds[1] + metrics.bounds[3] - metrics.bottom) <= 1,
+    label + ' queue return ' + JSON.stringify(metrics))
+  await checkTarget(w.locator('.queue-panel .qb-mode'), label + ' queue mode', false)
+  await close()
   const scale = async (value) => {
     const width = await win.evaluate((b, v) => {
       b.webContents.setZoomFactor(v)
@@ -41,7 +64,7 @@ export async function checkCompactDialogs({ app, w, win, open, zoom, label, fram
   await checkTarget(entry, label + ' source entry')
   await scale(zoom)
   await checkTarget(entry, label + ' source entry after zoom')
-  // 在回顶键从侧边改到卡片内的临界尺寸往返，确保晚一轮的换行不会带走焦点。
+  // 在侧栏和卡片的临界尺寸往返，确保工具位与后续换行不会带走焦点。
   for (const value of [1.75, 1.64, zoom]) {
     await scale(value)
     await checkTarget(entry, label + ' source reflow ' + value)
@@ -94,8 +117,10 @@ export async function checkCompactDialogs({ app, w, win, open, zoom, label, fram
   await frame()
   assert.ok(await credits.evaluate(el => {
     const corner = el.getBoundingClientRect()
-    const back = el.closest('.pref-page').nextElementSibling.querySelector('.back-to-top').getBoundingClientRect()
-    return corner.right <= back.left && el.contains(document.elementFromPoint(corner.right - 9, corner.bottom - 7))
+    const page = el.closest('.pref-page')
+    const back = page.nextElementSibling.querySelector('.back-to-top').getBoundingClientRect()
+    return back.bottom <= page.getBoundingClientRect().top + 1 && parseFloat(getComputedStyle(page).paddingInlineEnd) <= 9 &&
+      el.contains(document.elementFromPoint(corner.right - 9, corner.bottom - 7))
   }), label + ' credits behind back-to-top')
   // 缩放比降低一档后，展开的侧栏可能使路径列比最窄窗口更小。
   await scale(1.25)

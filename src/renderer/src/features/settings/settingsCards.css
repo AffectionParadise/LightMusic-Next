@@ -21,13 +21,9 @@
   container: preference / inline-size;
   overflow-wrap: anywhere;
 }
-/* 末项下方保留与键盘滚动相同的底部间距，防止回顶按钮碰到最后一张卡片。 */
+/* 回顶停在标题栏，卡片两边沿用自身内边距，只给滚动条和焦点环留出间距。 */
 .settings .pref-page {
-  padding-block-end: 6px;
-}
-/* 开关展开镜像等可清空字段时，整列控件与回顶按钮始终各占自己的位置。 */
-:is(.settings .pref-page, .background > .dialog .body) {
-  padding-inline-end: 21px;
+  padding: 0 8px 6px 0;
 }
 .pref-card:has(.about-music) {
   background: transparent;
@@ -35,10 +31,6 @@
   padding: 0;
   border: none;
   box-shadow: none;
-}
-/* 关于页只取消卡片装饰，仍要与其他设置共用回顶按钮的行尾占位。 */
-:is(.settings .pref-page:not([data-return-short]) > section, .background > .dialog .body:not([data-return-short])) > .pref-card {
-  padding-inline-end: var(--return-inline, 31px);
 }
 .reading-editor {
   margin-block: 4px 12px;

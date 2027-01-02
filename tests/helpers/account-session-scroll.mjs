@@ -53,9 +53,11 @@ export async function checkAccountScroll({ w, errors, resize, frame, check }) {
       if (!node.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))) return false
       const scope = node.closest('.account-content')
       for (const other of scope.querySelectorAll('.session-actions button, .account-heading button, .account-tabs button, .recommendation-choices button, .account-toolbar button')) {
+        // 只比较滚动区内实际露出的部分。卷出列表的行仍有布局坐标，但不能遮住外部标题栏。
         const r = other.getBoundingClientRect()
-        if (Math.min(b.right, r.right) > Math.max(b.left, r.left) + 1 &&
-            Math.min(b.bottom, r.bottom) > Math.max(b.top, r.top) + 1) return false
+        const clip = other.closest('.account-viewport, .account-results.scroll')?.getBoundingClientRect() ?? r
+        if (Math.min(b.right, r.right, clip.right) > Math.max(b.left, r.left, clip.left) + 1 &&
+            Math.min(b.bottom, r.bottom, clip.bottom) > Math.max(b.top, r.top, clip.top) + 1) return false
       }
       return true
     })

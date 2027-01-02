@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listInsets, returnOverlap, returnPlacement } from '../../src/renderer/src/ui/listInsets'
 
 // 模拟左右各一像素的边框。分数位置、命中和焦点另外通过 Electron 验证。
-function viewport(width: number, height: number, returnDock?: 'side' | 'header') {
+function viewport(width: number, height: number, returnDock?: 'side' | 'header' | 'toolbar') {
   return {
     dataset: { returnDock },
     style: { overflowY: 'auto', scrollPaddingTop: '0px', scrollPaddingBottom: '0px' },
@@ -23,7 +23,7 @@ it('带结束提示的列表在整行放不下时并排留位，不改变普通�
   el.dataset.returnMinHeight = '215'
   expect(listInsets(el)).toMatchObject({ short: true, space: 0 })
   Object.assign(el, { clientHeight: 215 })
-  expect(listInsets(el)).toMatchObject({ short: false, space: 60 })
+  expect(listInsets(el)).toMatchObject({ short: false, space: 52, tail: 52 })
   el.style.scrollPaddingTop = '1px'
   expect(listInsets(el).short).toBe(true)
   el.dataset.returnDock = 'header'
@@ -34,9 +34,9 @@ it('左右边框、滚动条和键盘定位留白不改变按钮与可视边界�
   const el = viewport(300, 240)
   el.style.scrollPaddingTop = el.style.scrollPaddingBottom = '6px'
   el.style.paddingInlineEnd = '21px'
-  expect(place(el)).toMatchObject({ inset: 16, clearance: 9, width: 52, inline: 31 })
+  expect(place(el)).toMatchObject({ inset: 16, clearance: 9, inline: 0, reserve: 52 })
   Object.assign(el, { clientWidth: 307, clientHeight: 233 })
-  expect(place(el)).toMatchObject({ inset: 9, clearance: 16, inline: 31 })
+  expect(place(el)).toMatchObject({ inset: 9, clearance: 16, inline: 0 })
   el.style.scrollPaddingBottom = '120px'
   expect(place(el).clearance).toBe(16)
   expect(returnPlacement(el, null, listInsets(el), 120).clearance).toBe(136)
@@ -65,8 +65,29 @@ it('标题中的回顶不挤压单列菜单或换行标签，矮窗口也不重�
     const chips = viewport(224, height, 'header')
     chips.style.paddingInlineEnd = '4px'
     expect(listInsets(chips)).toMatchObject({ size: 40, short: false, space: 0 })
-    expect(place(chips, parent)).toMatchObject({ width: 0, inline: 0, reserve: 0, clearance: 0, limit: 180 })
+    expect(place(chips, parent)).toMatchObject({ inline: 0, reserve: 0, clearance: 0, limit: 180 })
   }
+})
+
+it('工具栏回顶在低高度也不占用行尾、底部和键盘定位空间', () => {
+  const el = viewport(190, 63, 'toolbar')
+  el.style.scrollPaddingBottom = '9px'
+  expect(listInsets(el)).toMatchObject({ short: false, space: 0, tail: 0, bottom: 9 })
+  expect(place(el)).toMatchObject({ inline: 0, reserve: 0, clearance: 0 })
+})
+
+it('末行复用底部内边距和实际行间距，但不借用播放栏占位', () => {
+  const el = viewport(310, 244)
+  Object.assign(el.style, { paddingBottom: '16px', rowGap: '6px' })
+  expect(listInsets(el).tail).toBe(36)
+  Object.assign(el.style, { display: 'flex', flexDirection: 'column' })
+  expect(listInsets(el).tail).toBe(30)
+  Object.assign(el.style, { display: 'grid', paddingBottom: '104px', scrollPaddingBottom: '90px' })
+  expect(listInsets(el)).toMatchObject({ bottom: 142, tail: 32 })
+  el.style.paddingBottom = '141px'
+  expect(listInsets(el).tail).toBe(1)
+  el.style.paddingBottom = '142px'
+  expect(listInsets(el).tail).toBe(0)
 })
 
 it('外置停靠和极矮视口仍有独立空间', () => {

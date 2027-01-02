@@ -299,7 +299,7 @@ export function SettingsPanel({
           />
           <kbd aria-hidden={!!query}>Ctrl F</kbd>
         </div>
-        <ListViewport as="nav" en={en} aria-label={cn('设置分类', 'Settings categories')} className="sliding">
+        <ListViewport as="nav" en={en} returnDock="toolbar" aria-label={cn('设置分类', 'Settings categories')} className="sliding">
           <SlidingMark />
           {tabs.flatMap((i) => {
             const group = groups[i]
@@ -330,7 +330,7 @@ export function SettingsPanel({
             <h3 aria-live="polite">
               {cn('搜索结果', 'Results')} · {hits.length}
             </h3>
-            <ListViewport en={en} className="pref-results" ref={list} onPointerLeave={clearPreview}>
+            <ListViewport en={en} returnDock="toolbar" className="pref-results" ref={list} onPointerLeave={clearPreview}>
               {hits.map((hit, i) => {
                 const icon = settingsPages[hit.tab][0]
                 return (
@@ -396,6 +396,7 @@ export function SettingsPanel({
             <ListViewport
               en={en} onManualScroll={interruptJump}
               id={pageId}
+              returnDock="toolbar"
               className="pref-page"
               data-page={tab}
               key={tab}

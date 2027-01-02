@@ -105,7 +105,7 @@ export function ThemeBrowser({
 
   return (
     <>
-      <ListViewport en={en} className="body" key={draft ? 'editor' : 'body'}>
+      <ListViewport en={en} returnDock="toolbar" className="body" key={draft ? 'editor' : 'body'}>
         {draft && <ThemeEditor draft={draft} image={original.image} edit={preview} en={en} />}
         {!draft && (
           <>

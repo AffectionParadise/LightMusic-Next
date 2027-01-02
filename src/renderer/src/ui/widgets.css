@@ -13,11 +13,13 @@
   flex-direction: column;
   border-radius: var(--card-radius);
   --queue-width: min(500px, 100% - 24px);
-  --queue-gap: min(var(--queue-inset, 12px), max(12px, 100% - 242px));
+  --queue-edge: 12px;
+  /* 按钮、两行筛选、带组名的首行和底栏都要落在弹层内。 */
+  --queue-gap: min(var(--queue-inset, 12px), max(var(--queue-edge), 100% - 264px));
   width: var(--queue-width);
   left: max(12px, min(100% - 12px, var(--queue-end, 100%)) - var(--queue-width));
   height: 476px;
-  max-height: max(0px, 100% - var(--queue-gap) - 12px);
+  max-height: max(0px, 100% - var(--queue-gap) - var(--queue-edge));
   overflow: hidden;
   padding: 17px 12px 10px;
   animation: popup-in 180ms var(--ease-out);

@@ -198,10 +198,12 @@ export async function checkReturnGeometry(list, selector, last, size = 40) {
     // 侧停靠使用列表右侧的独立留位，整个按钮应在留位内，不能覆盖列表或超出可见窗口。
     const side = el.dataset.returnDock === 'side'
     const inHeader = el.dataset.returnDock === 'header'
-    // 窄窗的设置分类只显示单列图标，按钮独立停靠在列表下方，不能遮住最后一项。
-    const below = el.matches('.pref-side nav') && matchMedia('(max-width: 530px)').matches
-    const sidebar = below && el.parentElement.getBoundingClientRect()
-    const symbol = inHeader && el.parentElement.querySelector('.history-symbol').getBoundingClientRect()
+    const toolbar = el.dataset.returnDock === 'toolbar'
+    const scope = el.closest('[role="dialog"], .queue-board, .account-content, .cover-browser')
+    const slot = el.matches('.pref-side nav') ? '.end > .list-return-slot' : '.list-return-slot'
+    const symbol = toolbar ? scope.querySelector(slot).getBoundingClientRect()
+      : inHeader && el.parentElement.querySelector('.history-symbol').getBoundingClientRect()
+    const neighbors = toolbar ? [...scope.querySelector(slot).parentElement.querySelectorAll('button, input, [role="button"]')] : []
     const title = inHeader && el.parentElement.querySelector('.search-caption').getBoundingClientRect()
     const left = side ? bounds.right : bounds.left
     const right = side
@@ -221,20 +223,27 @@ export async function checkReturnGeometry(list, selector, last, size = 40) {
     return {
       rect: [b.x, b.y, b.width, b.height],
       // 标题复用原图标中心。浮动及侧边按钮仍逐边核对可见区的八像素间距。
-      edges: inHeader
+      edges: inHeader || toolbar
         ? [symbol.x + symbol.width / 2 - b.x - b.width / 2, symbol.y + symbol.height / 2 - b.y - b.height / 2]
-        : below ? [edge - b.right, b.top - bounds.bottom, sidebar.bottom - b.bottom]
         : [edge - b.right, floor - b.bottom],
-      expected: inHeader ? [0, 0] : below ? [8, 10, 10] : [8, 8],
+      expected: inHeader || toolbar ? [0, 0] : [8, 8],
       bounds: [bounds.x, bounds.y, bounds.width, bounds.height],
       cover: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button, [data-list-viewport], .dialog, .row, main')?.className,
       hit: [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([x, y]) =>
         target.contains(document.elementFromPoint(b.x + b.width * (0.5 + x), b.y + b.height * (0.5 + y)))),
-      inside: b.left >= left - 1 && b.right <= right + 1 &&
-        (inHeader ? b.top >= -1 && b.bottom <= bounds.top + 1
-          : below ? b.top >= bounds.bottom - 1 && b.bottom <= sidebar.bottom + 1
-          : b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1),
-      clear: !!final && (inHeader
+      inside: toolbar
+        ? b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1 &&
+          (b.bottom <= bounds.top + 1 || b.top >= bounds.bottom - 1)
+        : b.left >= left - 1 && b.right <= right + 1 &&
+          (inHeader ? b.top >= -1 && b.bottom <= bounds.top + 1 : b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1),
+      clear: !!final && (toolbar
+        ? neighbors.every(node => {
+            const r = node.getBoundingClientRect()
+            return Math.min(b.right, r.right) <= Math.max(b.left, r.left) + 1 ||
+              Math.min(b.bottom, r.bottom) <= Math.max(b.top, r.top) + 1
+          }) && !el.hasAttribute('data-return-short') && getComputedStyle(el, '::after').content === 'none' &&
+          final.bottom <= floor + 1 && (bounds.bottom <= b.top + 1 || bounds.top >= b.bottom - 1)
+        : inHeader
         ? b.right <= title.left + 1 && final.top >= b.bottom - 1 && parseFloat(getComputedStyle(el).paddingInlineEnd) <= 4
         : final.bottom <= b.top + 1 || final.right <= b.left + 1),
       bottom: final?.bottom, height: el.clientHeight, y: el.scrollTop

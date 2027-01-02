@@ -70,11 +70,12 @@ export function SourceConfigDialog({ s, en, close }: Props & { close: () => void
           <h2 id="source-config-title">{batch
             ? en ? 'Manage sources' : '批量管理音源'
             : en ? 'Source configuration' : '音源配置'}</h2>
+          <span className="list-return-slot" aria-hidden />
           <button type="button" className="btn" {...iconHint(en ? 'Close' : '关闭')} onClick={close}>
             <Icon name="close" />
           </button>
         </div>
-        <ListViewport en={en} className="body" hidden={!!batch} enabled={!batch}>
+        <ListViewport en={en} returnDock="toolbar" className="body" hidden={!!batch} enabled={!batch}>
           <LxSourceSettings sources={s.lxSources} source={s.lxSource} en={en} manage={manage} />
         </ListViewport>
         {batch && <LxBatchManager sources={s.lxSources ?? []} en={en} initial={batch} />}

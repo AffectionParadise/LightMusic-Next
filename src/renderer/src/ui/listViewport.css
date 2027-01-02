@@ -20,10 +20,10 @@
 [data-list-viewport][data-return-space][data-return-short] {
   padding-inline-end: var(--return-inline);
 }
-[data-return-space]:not([data-return-dock], [data-return-short])::after {
+[data-return-space][data-return-tail]::after {
   content: '';
   display: block;
-  height: var(--return-space);
+  height: var(--return-tail);
   flex: none;
   grid-column: 1 / -1;
   pointer-events: none;
@@ -38,6 +38,25 @@
   z-index: 3;
   pointer-events: none;
   -webkit-app-region: no-drag;
+}
+/* 只借用已有标题行的空位。按钮仍与滚动区相邻，滚轮和焦点只交还给原列表。 */
+.dialog, .queue-board {
+  anchor-scope: --list-toolbar, --category-return;
+}
+.list-return-slot {
+  anchor-name: --list-toolbar;
+  flex: 0 0 40px;
+  align-self: center;
+  height: 40px;
+  pointer-events: none;
+}
+[data-return-dock='toolbar'] + .list-return {
+  inset: auto;
+  left: anchor(center);
+  top: anchor(center);
+  translate: -50% -50%;
+  width: var(--return-size);
+  height: var(--return-size);
 }
 /* 独立停靠位在按钮退场后仍接收反向滚轮，浮在行上的按钮隐藏后则让出点击区域。 */
 [data-return-space][data-return-dock] + .list-return {

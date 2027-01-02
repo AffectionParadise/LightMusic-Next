@@ -1,5 +1,6 @@
 const size = 40
 const edgeGap = 8
+const focusGap = 4
 const sideSpace = size + edgeGap * 2
 
 // 滚动、键盘定位和虚拟行共用同一组边界。独立参数页也会测量，避免依赖主窗口的浏览记录。
@@ -12,9 +13,14 @@ export function listInsets(el: HTMLElement) {
   // 有大封面和结束提示的列表用常规排版的最小高度，避免按压缩后的行高反复切换。
   const minHeight = Math.max(108, Number(el.dataset.returnMinHeight) || 0)
   const short = !el.dataset.returnDock && height < minHeight && el.clientWidth >= 132
-  const space = short || el.dataset.returnDock ? 0 : 60
-  const paddingEnd = parseFloat(style.paddingInlineEnd) || 0
-  return { top, height, dock, size, short, space, paddingEnd, bottom: dock + space, overflow: style.overflowY, gap: parseFloat(style.rowGap) || 0 }
+  const space = short || el.dataset.returnDock ? 0 : size + edgeGap + focusGap
+  // 末行只补齐按钮和焦点环所需的净高度。播放栏占用的内边距不能复用。
+  const padding = Math.max(0, (parseFloat(style.paddingBottom) || 0) - dock)
+  const spaced = style.display === 'grid' || (style.display === 'flex' && style.flexDirection === 'column')
+  const gap = spaced ? parseFloat(style.rowGap) || 0 : 0
+  // 行距随伪元素一起生成。差额小于行距时仍需保留它，否则最后几像素会被焦点环覆盖。
+  const tail = padding < space ? Math.max(1, space - padding - gap) : 0
+  return { top, height, dock, size, short, space, tail, gap, bottom: dock + space, overflow: style.overflowY }
 }
 
 // 滚动定位留白可能包含卡片内边距。只有真正覆盖按钮的底栏和引导卡片才是可见边界。
@@ -35,13 +41,13 @@ export function returnOverlap(el: HTMLElement) {
 
 // 锚点位于边框外沿。横向和纵向都以可滚动内容为准，排除边框和原生滚动条。
 export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bounds: ReturnType<typeof listInsets>, covered = 0) {
-  const { size, space, short, paddingEnd } = bounds
+  const { size, space, short } = bounds
   const dock = el.dataset.returnDock
   const outer = parent && listInsets(parent)
   const limit = outer && (outer.overflow === 'auto' || outer.overflow === 'scroll') ? Math.max(0, outer.height) : null
   // 标题已经包含按钮，列表和外层滚动区都无需为它让位。
-  if (dock === 'header') return { reserve: 0, limit, inset: 0, inline: 0, width: 0, clearance: 0 }
-  const reserve = space || sideSpace
+  if (dock === 'header' || dock === 'toolbar') return { reserve: 0, limit, inset: 0, inline: 0, clearance: 0 }
+  const reserve = dock === 'side' ? sideSpace : space
   const right = Math.max(0, el.offsetWidth - el.clientLeft - el.clientWidth)
   const bottom = Math.max(0, el.offsetHeight - el.clientTop - el.clientHeight)
   const edge = Math.min(edgeGap, Math.max(0, (el.clientWidth - size) / 2))
@@ -56,8 +62,7 @@ export function returnPlacement(el: HTMLElement, parent: HTMLElement | null, bou
     }
   }
   const clearance = bottom + covered + edgeGap
-  // 直接为列表留位时用完整宽度，内层卡片只补足列表边距以外的部分。两者都包含焦点环。
-  const width = dock ? 0 : Math.max(0, inset + size + 4 - right)
-  const inline = short ? width : Math.max(0, width - paddingEnd)
-  return { reserve, limit, inset, inline, width, clearance }
+  // 只有无法同时放下按钮和一整行的短列表需要侧向避让。
+  const inline = short ? Math.max(0, inset + size + focusGap - right) : 0
+  return { reserve, limit, inset, inline, clearance }
 }

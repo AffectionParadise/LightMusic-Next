@@ -6,6 +6,12 @@
   min-width: 0;
   margin-inline-end: 6px;
 }
+.account-top:not(:has(.account-session-scroll)) {
+  display: none;
+}
+.account-content {
+  anchor-scope: --list-toolbar;
+}
 .account-heading .pill.account-session-toggle {
   flex: none;
   display: inline-flex;
@@ -33,7 +39,7 @@
   max-height: min(27vh, 230px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-top: var(--account-gap);
+  padding-top: 0;
 }
 .account-top .account-session {
   margin: 0;
@@ -149,7 +155,7 @@
 .account-stack {
   display: contents;
 }
-/* 短窗口下页头和列表共用滚动区。 */
+/* 身份栏保留在滚动区外。短窗口下只合并会话、分类和结果，复用同一个回顶位置。 */
 .account-viewport {
   overflow-anchor: none;
   scrollbar-gutter: stable;

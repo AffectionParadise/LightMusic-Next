@@ -16,13 +16,11 @@ type Props = {
   showStatus: string
 }
 
-export function AccountHeader({ account: a, en, browser, button, showStatus }: Props) {
+export function AccountHeader({ account: a, en, browser, showStatus }: Omit<Props, 'button'>) {
   const {
-    base, cn, nickname,
+    cn, nickname,
     header: { sessionOpen, showSession, sessionTrigger },
-    status: { busy },
-    viewport: { heading, short },
-    commands: { run, confirm }
+    viewport: { heading, short }
   } = browser
   const { source } = a
   const verified = a.checked
@@ -37,46 +35,59 @@ export function AccountHeader({ account: a, en, browser, button, showStatus }: P
     .join(' · ')
   const sessionLabel = cn('登录状态', 'Sign-in status')
   return (
-    <div className="account-top">
-      <div className="account-heading" ref={heading}>
-        <div className="account-portrait">
-          <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
-          <SourceBadge source={source} en={en} />
-        </div>
-        <div className="account-identity">
-          <h1 data-tip={nickname}>{nickname}</h1>
-          <small data-tip={identity}>
-            <i aria-hidden />
-            {sourceName(source)}
-            <span className="account-sign-in"> · {cn('本次登录', 'This session')}</span>
-            <span>{verified && ' · ' + verified}</span>
-          </small>
-        </div>
-        {showStatus && !short && (
-          <div className="account-message" role="status" data-tip={showStatus}>
-            <Info size={16} aria-hidden />
-            <small>{showStatus}</small>
-          </div>
-        )}
-        <button
-          type="button"
-          ref={sessionTrigger}
-          className="pill account-session-toggle"
-          aria-label={sessionLabel}
-          aria-expanded={sessionOpen}
-          aria-controls="account-session-panel"
-          data-tip={sessionLabel}
-          onClick={() => showSession(!sessionOpen)}
-        >
-          <ShieldCheck size={17} aria-hidden />
-          <span>{sessionLabel}</span>
-          <ChevronDown size={14} aria-hidden />
-        </button>
+    <div className="account-heading" ref={heading}>
+      <div className="account-portrait">
+        <UserAvatar className="account-avatar" src={a.avatar} name={nickname} en={en} />
+        <SourceBadge source={source} en={en} />
       </div>
+      <div className="account-identity">
+        <h1 data-tip={nickname}>{nickname}</h1>
+        <small data-tip={identity}>
+          <i aria-hidden />
+          {sourceName(source)}
+          <span className="account-sign-in"> · {cn('本次登录', 'This session')}</span>
+          <span>{verified && ' · ' + verified}</span>
+        </small>
+      </div>
+      {showStatus && !short && (
+        <div className="account-message" role="status" data-tip={showStatus}>
+          <Info size={16} aria-hidden />
+          <small>{showStatus}</small>
+        </div>
+      )}
+      <span className="list-return-slot" aria-hidden />
+      <button
+        type="button"
+        ref={sessionTrigger}
+        className="pill account-session-toggle"
+        aria-label={sessionLabel}
+        aria-expanded={sessionOpen}
+        aria-controls="account-session-panel"
+        data-tip={sessionLabel}
+        onClick={() => showSession(!sessionOpen)}
+      >
+        <ShieldCheck size={17} aria-hidden />
+        <span>{sessionLabel}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+export function AccountSession({ account: a, en, browser, button }: Omit<Props, 'showStatus'>) {
+  const {
+    base, cn, nickname,
+    header: { sessionOpen },
+    status: { busy },
+    commands: { run, confirm }
+  } = browser
+  const { source } = a
+  return (
+    <div className="account-top">
       <div id="account-session-panel">
         <Reveal mode="details" keepTriggerVisible={false}>
           {sessionOpen && (
-            <ListViewport en={en} returnDock={short ? undefined : 'side'} className="account-session-scroll scroll">
+            <ListViewport en={en} returnDock="toolbar" className="account-session-scroll scroll">
               <SessionPanel en={en} account={a}>
                 {button(cn('重新验证', 'Verify'), () => void run({ ...base, op: 'check' }), true)}
                 {(a.canRenew || a.sessionControls) &&

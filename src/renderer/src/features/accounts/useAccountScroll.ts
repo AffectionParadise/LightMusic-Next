@@ -38,7 +38,7 @@ export function restoreAccountOffsets(list: HTMLElement, mark: Offsets) {
   const anchor = mark.results ? list.querySelector<HTMLElement>(':scope > .account-results') : inner
   const offset = mark.results || mark.session
   if (!anchor || !offset) return
-  // 侧边留位会让会话换行，分类栏也会在下一帧收拢。布局稳定后立即结束校正。
+  // 切换窗口尺寸会使会话换行，分类栏也会在下一帧收拢。布局稳定后立即结束校正。
   let placed = list.scrollTop
   const align = () => {
     if (list.scrollTop !== placed) return

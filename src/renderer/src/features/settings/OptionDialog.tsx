@@ -53,6 +53,8 @@ export function OptionDialog({
           <div className="row">
             <h2>{title}</h2>
             <div className="grow" />
+            {['settings', 'theme', 'background', 'spectrum'].includes(kind) &&
+              <span className="list-return-slot" aria-hidden />}
             <Btn title={en ? 'Close' : '关闭'} click={close}>
               <Icon name="close" />
             </Btn>

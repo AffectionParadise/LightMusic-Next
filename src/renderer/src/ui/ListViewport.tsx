@@ -16,8 +16,8 @@ type Props<T extends Tag> = HTMLAttributes<HTMLElementTagNameMap[T]> & {
   ref?: Ref<HTMLElementTagNameMap[T]>
   en: boolean
   enabled?: boolean
-  /** 侧边停靠避开整格封面等操作，标题停靠复用标题图标的位置。两者都不占用末行。 */
-  returnDock?: 'side' | 'header'
+  /** 标题复用原图标，工具栏复用列表外的操作位，两者均不占用滚动区。 */
+  returnDock?: 'side' | 'header' | 'toolbar'
   /** 虚拟列表在恢复滚动位置前同步更新末行占位。 */
   contentHeight?: number
   /** 列表和回顶停靠位共用，手动滚动时中断分区定位或跟随播放。 */
@@ -46,8 +46,11 @@ export function ListViewport<T extends Tag = 'div'>({
       '.content, .hist-page, .queue-full, [data-list-viewport], .reveal-overlay, [role="dialog"], dialog'
     )
     const parent = outer?.hasAttribute('data-list-viewport') ? outer : null
-    const inHeader = returnDock === 'header'
+    const inHeader = returnDock === 'header' || returnDock === 'toolbar'
     const page = !inHeader && outer?.matches('.content, .hist-page, .queue-full') ? outer : null
+    // 抽屉只接管自身滚动，但外层滚动会改变抽屉与播放栏的相交高度。
+    const scrollFrame = page ?? (!inHeader && outer?.matches('.reveal-overlay')
+      ? outer.closest('.content, .hist-page, .queue-full') : null)
     let distance = 0
     let clearance = 0
     let scrollable = false
@@ -81,14 +84,14 @@ export function ListViewport<T extends Tag = 'div'>({
     }
     function measure() {
       const bounds = listInsets(list)
-      const { height, size, space, overflow, gap } = bounds
+      const { height, size, tail, overflow, gap } = bounds
       const covered = bounds.dock > 0 ? returnOverlap(list) : 0
       const placement = returnPlacement(list, parent, bounds, covered)
       // 窗口变窄后滚动权可能换层，不能把仅负责裁切的对话框当作接力滚动区。
       list.toggleAttribute('data-list-nested', !!parent && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
       // 窄窗改由外层滚动时，原先的内栏不再显示按钮或预留末行空间。
       scrollable = enabled && (overflow === 'auto' || overflow === 'scroll')
-      clearance = space ? space + gap : 0
+      clearance = tail ? tail + gap : 0
       // 标题按钮不覆盖行，即使只显示一行也能回顶。其余列表按实际可见高度显示，避免遮挡变化引发反复换行。
       const minHeight = inHeader ? 1 : size + 8
       fits = list.clientHeight - covered >= minHeight
@@ -99,7 +102,8 @@ export function ListViewport<T extends Tag = 'div'>({
       else list.style.setProperty('--list-limit', placement.limit + 'px')
       list.style.setProperty('--return-space', placement.reserve + 'px')
       list.style.setProperty('--return-inline', placement.inline + 'px')
-      list.style.setProperty('--return-width', placement.width + 'px')
+      list.toggleAttribute('data-return-tail', tail > 0)
+      list.style.setProperty('--return-tail', tail + 'px')
       list.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-size', size + 'px')
       host.style.setProperty('--return-inset', placement.inset + 'px')
@@ -193,7 +197,7 @@ export function ListViewport<T extends Tag = 'div'>({
     if (main) children.observe(main, { attributeFilter: ['style'], childList: true })
     observe()
     // 缩窗后整个列表可能随外层页面移出播放栏，列表本身的尺寸没有变化。
-    page?.addEventListener('scroll', measure, { passive: true })
+    scrollFrame?.addEventListener('scroll', measure, { passive: true })
     list.addEventListener('scroll', update, { passive: true })
     host.addEventListener('wheel', wheel, { passive: false })
     window.addEventListener('resize', measure)
@@ -205,7 +209,7 @@ export function ListViewport<T extends Tag = 'div'>({
       refresh.current = undefined
       children.disconnect()
       resize.disconnect()
-      page?.removeEventListener('scroll', measure)
+      scrollFrame?.removeEventListener('scroll', measure)
       list.removeEventListener('scroll', update)
       list.removeAttribute('data-list-nested')
       host.removeEventListener('wheel', wheel)
@@ -224,7 +228,7 @@ export function ListViewport<T extends Tag = 'div'>({
         tabIndex: -1, onWheelCapture: onManualScroll, ...props, ref: viewport, style: { ...style, anchorName },
         'data-list-viewport': '', 'data-return-dock': returnDock
       })}
-      <div ref={anchor} className="list-return" style={{ positionAnchor: anchorName }} onWheelCapture={onManualScroll}>
+      <div ref={anchor} className="list-return" style={{ positionAnchor: returnDock === 'toolbar' ? 'var(--return-anchor, --list-toolbar)' : anchorName }} onWheelCapture={onManualScroll}>
         <Reveal mode="overlay">
           {visible && (
             <Btn

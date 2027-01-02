@@ -299,7 +299,8 @@ export async function testAmbientLink({ app, w, send, read, snap, click, hash })
           (n) => n.getBoundingClientRect().right
         )
       )
-      return back.getBoundingClientRect().left - right
+      const bounds = page.getBoundingClientRect()
+      return Math.min(bounds.top - back.getBoundingClientRect().bottom, bounds.right - right)
     })
     assert.ok(gap === null || gap >= 0, JSON.stringify({ gap, size }))
     if (zoom === 2) {

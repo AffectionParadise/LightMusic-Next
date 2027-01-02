@@ -76,6 +76,7 @@ export function QueueBoard(props: BoardProps) {
         <h2>{title}</h2>
         <span className="muted">{all.length}</span>
         <span className="grow" />
+        <span className="list-return-slot" aria-hidden />
         {!video && (
           <button
             className="qb-mode"
@@ -223,7 +224,7 @@ export function QueueBoard(props: BoardProps) {
           </button>
         )}
       </Reveal>
-      <ListViewport en={en}
+      <ListViewport en={en} returnDock="toolbar"
         className="queue-list scroll"
         role="grid"
         aria-label={title}

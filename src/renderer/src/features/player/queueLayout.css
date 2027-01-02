@@ -82,17 +82,31 @@
     padding: 6px 8px;
   }
 }
+/* 缩放后优先收起模式的装饰箭头，给回顶和每个操作保留独立命中区域。 */
+@container queue-shell (max-width: 455px) {
+  .queue-board .queue-heading .qb-mode span,
+  .queue-board .queue-heading .qb-mode svg:last-child {
+    display: none;
+  }
+  .queue-board .queue-heading .qb-mode {
+    flex: 0 0 30px;
+    min-width: 30px;
+    padding-inline: 0;
+  }
+}
 @container queue-shell (max-width:395px) {
-  .queue-board .qb-mode span,
   .queue-board .queue-foot .pill svg,
   .queue-board .filter > :is(svg, .control-icon) {
     display: none;
   }
-  .queue-board .qb-mode {
-    padding: 4px 6px;
-  }
   .queue-board .queue-heading {
+    gap: 3px;
     padding-inline: 2px;
+  }
+  .queue-board .queue-heading .btn {
+    width: 30px;
+    min-width: 30px;
+    padding-inline: 0;
   }
   .queue-board .queue-heading h2 {
     font-size: 16px;
@@ -194,9 +208,14 @@
   .qb-content .queue-board .queue-foot :is(.btn, .pill) {
     height: 30px;
   }
+  /* 最小窗口放大时先收紧浮层外缘，给分组标题和第一首歌留出完整行高。 */
   .queue-panel.queue-shell {
+    --queue-edge: 6px;
     padding-block: 2px;
   }
+}
+/* 播放栏位置也会限制队列高度，以弹层实际空间决定何时收紧控件。 */
+@container queue-shell (max-height: 316px) {
   .queue-panel .queue-board :is(.queue-heading, .queue-foot) {
     min-height: 30px;
     padding-block: 0;

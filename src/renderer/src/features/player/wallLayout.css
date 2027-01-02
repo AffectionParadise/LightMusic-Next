@@ -1,3 +1,19 @@
+.cover-browser {
+  anchor-scope: --list-toolbar;
+}
+.wall-index-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+/* 封面墙的尺寸容器会截断绝对定位锚点，改由视口跨容器对齐工具栏。 */
+.wall-stage .cover-wall[data-return-dock="toolbar"] + .list-return {
+  position: fixed;
+}
+.cover-browser:not(:has(.cover-wall[data-return-dock="toolbar"][data-return-space])) .wall-index-tools .list-return-slot {
+  display: none;
+}
 .wall-tools {
   --tool-height: 35px;
   display: grid;
@@ -35,7 +51,7 @@
   .wall-tools { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; gap: 6px 10px; }
   .wall-utilities { display: contents; }
   .wall-tools .wall-choice { grid-area: 1 / 1 / 2 / 3; justify-self: start; width: 100%; }
-  .wall-index-toggle { grid-area: 1 / 3; justify-self: end; }
+  .wall-index-tools { grid-area: 1 / 3; justify-self: end; }
   .wall-scope { grid-area: 2 / 1; }
   .browse-tools { grid-area: 2 / 2 / 3 / 4; }
   .wall-scope .wall-collection { max-width: 30vw; }

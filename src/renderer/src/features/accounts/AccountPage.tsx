@@ -1,5 +1,5 @@
 import { ListViewport } from '../../ui/ListViewport'
-import { AccountHeader } from './AccountHeader'
+import { AccountHeader, AccountSession } from './AccountHeader'
 import { AccountCategories, AccountVariant } from './AccountCategories'
 import { Layer } from '../../ui/Popups'
 import { Comments } from '../comments/Comments'
@@ -122,7 +122,7 @@ export function AccountPage(props: Props) {
     )
   const page = (
     <>
-      <AccountHeader account={a} en={en} browser={browser} button={button} showStatus={fail ? '' : showStatus} />
+      <AccountSession account={a} en={en} browser={browser} button={button} />
       <AccountCategories account={a} en={en} browser={browser} />
       <ListViewport
         en={en}
@@ -422,9 +422,10 @@ export function AccountPage(props: Props) {
   )
   return (
     <>
+      <AccountHeader account={a} en={en} browser={browser} showStatus={fail ? '' : showStatus} />
       <ListViewport
         en={en}
-        returnDock={short ? 'side' : undefined}
+        returnDock="toolbar"
         className={short ? 'scroll account-viewport' : 'account-stack'}
         ref={short ? bindView : undefined}
       >

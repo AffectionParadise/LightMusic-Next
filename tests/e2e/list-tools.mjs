@@ -87,7 +87,7 @@ const tasks = {
         const right = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
         return right - el.querySelector('.smart-heading').getBoundingClientRect().right
       })
-      assert.ok(Math.abs(gap - 52) <= 1, selector + ' 规则编辑区右边距 ' + gap)
+      assert.ok(Math.abs(gap - 18) <= 1, selector + ' 规则编辑区右边距 ' + gap)
     }
     await resize(970, 545, 1.2)
     await check('.smart-library')

@@ -384,7 +384,12 @@ try {
     await button.waitFor()
     assert.ok(await button.evaluate((el, selector) => {
       const active = document.querySelector(selector)
-      return active && active.getBoundingClientRect().bottom <= el.getBoundingClientRect().top
+      if (!active) return false
+      const row = active.getBoundingClientRect()
+      const view = active.closest('[data-list-viewport]').getBoundingClientRect()
+      const back = el.getBoundingClientRect()
+      return row.bottom <= view.bottom + 1 && row.top >= view.top - 1 &&
+        (row.bottom <= back.top || row.top >= back.bottom)
     }, selector), selector + ' End leaves the active row clear')
   }
   await go('本地音乐')

@@ -129,6 +129,7 @@ export function PlaybackToolsPanel({
         <span className="media-tool-title" ref={titleHint}>
           {t.title}
         </span>
+        <span className="list-return-slot" aria-hidden />
         <Btn title={cn('关闭', 'Close')} click={close}>
           <Icon name="close" />
         </Btn>
@@ -153,7 +154,7 @@ export function PlaybackToolsPanel({
           }}
         />
       </nav>
-      <ListViewport en={en} className="body tool-body scroll" key={tab} ref={body}>
+      <ListViewport en={en} returnDock="toolbar" className="body tool-body scroll" key={tab} ref={body}>
         {tab === 'edit' && <CaptionEditor s={s} send={send} en={en} />}
         {tab === 'discovery' && (
           <section className="tool-section">

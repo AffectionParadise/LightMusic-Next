@@ -49,11 +49,12 @@ export function SourceLoginDialog({ en, close }: { en: boolean; close: () => voi
           {accounts && (
             <span role="status">{en ? signedIn + ' signed in' : '已登录 ' + signedIn + ' 个音源'}</span>
           )}
+          <span className="list-return-slot" aria-hidden />
           <button type="button" className="btn" {...iconHint(en ? 'Close' : '关闭')} onClick={close}>
             <Icon name="close" />
           </button>
         </div>
-        <ListViewport en={en} className="body">
+        <ListViewport en={en} returnDock="toolbar" className="body">
           <p className="source-login-note" id="source-login-note">
             {en
               ? 'Choose a source and sign in on its website or scan with its mobile app. Saved sign-ins are encrypted on this device and checked on startup.'
