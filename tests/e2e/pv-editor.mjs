@@ -16,7 +16,7 @@ import { checkPvEntry } from '../helpers/pv-entry.mjs'
 import { checkPreview, pvActionTimeout } from '../helpers/pv-preview.mjs'
 import { recoverPvWindow } from '../helpers/pv-window.mjs'
 import { pvTransport } from '../helpers/pv-transport.mjs'
-import { diagnosePvFailure, observePvApplication, observePvInput, observePvWindow } from '../helpers/pv-lifetime.mjs'
+import { diagnosePvFailure, observePvApplication, observePvInput, observePvWindow, preparePvEntry } from '../helpers/pv-lifetime.mjs'
 import { pvShutdown } from '../helpers/pv-shutdown.mjs'
 import { ownApplication, temporaryProfile } from '../helpers/electron-session.mjs'
 import { checkDrop } from '../helpers/pv-drop.mjs'
@@ -143,15 +143,19 @@ function verifyMovie() {
 async function open(song = 'PV 0', waitForAudio = true) {
   // 主进程换曲与参数页读取该曲的编排分别完成，只有参数页显示本曲后才能打开对应工程。
   await controls.locator('.lm-project-song').filter({ hasText: song }).waitFor()
-  await edit.scrollIntoViewIfNeeded()
-  await edit.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await preparePvEntry(edit, trace)
+  wire.mark('entry-click')
   await edit.click()
+  wire.mark('entry-frame')
   try {
     await field.waitFor()
   } catch (error) {
-    return diagnosePvFailure(wire, error, '入口焦点、外层参数焦点',
-      () => edit.evaluate(el => document.activeElement === el),
-      () => w.evaluate(() => document.activeElement?.matches('.fx-parameters iframe')))
+    return diagnosePvFailure(wire, error, '等待编辑器时的入口与宿主状态',
+      () => edit.evaluate(el => ({ button: document.activeElement === el, focused: document.hasFocus() })),
+      () => w.evaluate(() => ({
+        panel: document.activeElement?.matches('.fx-parameters iframe'), focused: document.hasFocus(),
+        modal: !!document.querySelector('dialog:modal'), editor: !!document.querySelector('.pv-editor iframe')
+      })))
   }
   await using element = await field.elementHandle()
   const frame = await element.contentFrame()

@@ -124,6 +124,36 @@ export async function checkEditing({ frame, w, app, en, shot, pick, waitFile, st
   await shot('editing-compact')
 }
 
+async function checkShotFilter(frame, grid, filter) {
+  // 手法库和镜头选择器共享绘制观察器。等右侧旧列表确实卸载后，再检查原画布能否连续完成两次绘制。
+  await using original = await grid.evaluateHandle(node => new Set(node.querySelectorAll('canvas')))
+  for (const query of ['center', '']) {
+    await using oldGroup = await frame.locator('#techLists details').first().elementHandle()
+    await filter.fill(query)
+    await frame.waitForFunction(node => !node.isConnected, oldGroup)
+    await using progress = await grid.evaluateHandle((node, canvases) => {
+      const seen = new WeakSet()
+      const state = { painted: false }
+      const observer = new MutationObserver(records => {
+        for (const { target } of records) {
+          if (!target.isConnected || !canvases.has(target)) continue
+          if (seen.has(target)) {
+            state.painted = true
+            observer.disconnect()
+            return
+          }
+          seen.add(target)
+        }
+      })
+      observer.observe(node, { subtree: true, attributes: true, attributeFilter: ['data-ready'] })
+      return state
+    }, original)
+    await frame.waitForFunction(state => state.painted, progress)
+    assert.ok(await filter.evaluate(node => document.activeElement === node))
+    assert.ok(await original.evaluate(nodes => nodes.size === 364 && [...nodes].every(n => n.isConnected)))
+  }
+}
+
 async function checkShotCards({ frame, w, el }) {
   const chip = group => frame.locator('#cutInfo button[data-g=' + group + ']')
   const grid = el('cutPickGrid')
@@ -143,6 +173,7 @@ async function checkShotCards({ frame, w, el }) {
   assert.ok(await frame.evaluate(() => document.activeElement.matches('#cutPick .tcard.is-on')))
   assert.deepEqual(await changes.evaluate(read => read()), [364, 364])
   assert.ok(await first.evaluate(node => node.isConnected))
+  await checkShotFilter(frame, grid, el('techFilter'))
   await el('cutPickClose').click()
   assert.ok(await chip('layout').evaluate(node => document.activeElement === node))
   assert.equal(await grid.locator('canvas').count(), 0)
@@ -161,14 +192,14 @@ async function checkShotCards({ frame, w, el }) {
   assert.ok(await el('cutPick').isHidden())
   assert.ok(await chip('trans').evaluate(node => document.activeElement === node))
   assert.equal(await grid.locator('canvas').count(), 0)
-  console.log('镜头手法仅创建一组卡片，选中、自动、换组、关闭释放与焦点归还通过')
+  console.log('镜头手法仅创建一组卡片，选中、筛选后持续绘制、自动、换组、关闭释放与焦点归还通过')
 }
 
 async function checkNavigation({ frame, w, el, en, shot, focus, size, expand }) {
   await size(1192, 770)
   await el('modePro').click()
-  await checkShotCards({ frame, w, el })
   await frame.locator('[data-tab=tech]').click()
+  await checkShotCards({ frame, w, el })
   const groups = frame.locator('#techLists details')
   assert.equal(await groups.count(), 10)
   const shifts = []

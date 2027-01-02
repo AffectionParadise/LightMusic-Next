@@ -72,6 +72,8 @@ export async function observePvWindow(win, page, wire) {
     b.webContents.on('console-message', ({ message }) => {
       const hit = /^PV-INPUT (eExtra|modeEasy|modePro|modeMobile|cutPickClose) (keydown|keyup|mousedown|mouseup|click|change)( on| off)?$/.exec(message)
       if (hit) note('input ' + hit[1] + ' ' + hit[2] + (hit[3] ?? ''))
+      const entry = /^PV-ENTRY (mousedown|mouseup|click) (button|body|other) (focused|blurred) (active|inactive)$/.exec(message)
+      if (entry) note('entry ' + entry.slice(1).join(' '))
     })
   })
   for (const [emitter, event] of [[page.context(), 'context-closed'], [page, 'page-closed']]) {
@@ -80,6 +82,25 @@ export async function observePvWindow(win, page, wire) {
       wire.lifecycle(event)
     })
   }
+}
+
+// 沿用原来的两帧布局等待。在参数帧记录交接当时的焦点，不能用超时十秒后仍被选中的按钮代替。
+export async function preparePvEntry(edit, trace) {
+  await edit.scrollIntoViewIfNeeded()
+  await edit.evaluate(async (button, trace) => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    if (!trace) return
+    const events = new AbortController()
+    const record = event => {
+      if (!event.isTrusted) return
+      const target = document.activeElement === button ? 'button' : document.activeElement === document.body ? 'body' : 'other'
+      console.info('PV-ENTRY', event.type, target, document.hasFocus() ? 'focused' : 'blurred',
+        navigator.userActivation.isActive ? 'active' : 'inactive')
+      if (event.type === 'click') events.abort()
+    }
+    for (const type of ['mousedown', 'mouseup', 'click'])
+      button.addEventListener(type, record, { capture: true, passive: true, signal: events.signal })
+  }, trace)
 }
 
 // 每份编辑器文档只装一次观察器，随该文档卸载。不模拟操作，不拦截默认动作。
